@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>永世侵入 · 奥德赛考据档案馆</title>
+  <link rel="icon" href="argo.svg">
+  <link rel="stylesheet" href="styles.css?v=21">
+  <link rel="stylesheet" href="reader.css?v=21">
+</head>
+<body>
+  <a class="skip" href="#main">跳至正文</a>
+  <aside id="rail" aria-label="档案导航"></aside>
+  <div id="workspace">
+    <header id="bar">
+      <button data-act="menu" class="mobile icon" aria-label="打开导航"></button>
+      <form id="lookup" role="search">
+        <button class="icon" aria-label="搜索" type="submit"></button>
+        <input name="q" type="search" id="q" autocomplete="off" placeholder="搜索人物、卡牌编号、故事段落…" maxlength="100" aria-label="搜索档案">
+        <button type="button" class="icon" id="erase" aria-label="清空搜索" data-act="erase" hidden></button>
+        <kbd>/</kbd>
+      </form>
+      <div class="tools">
+        <button id="progress" data-act="progress"></button>
+        <span class="split"></span>
+        <button class="icon" data-act="theme" id="theme" aria-label="切换主题"></button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><p class="loading">正在整理档案…</p><noscript>请在浏览器中开启 JavaScript。</noscript></main>
+  </div>
+  <dialog id="panel" aria-label="操作窗口"></dialog>
+  <dialog id="viewer" aria-label="馆藏原图"></dialog>
+  <div id="message" role="status" aria-live="polite"></div>
+  <input id="import" type="file" accept=".json,application/json" hidden>
+  <script src="data/manifest.js?v=212"></script>
+  <script src="data/cross-profiles.js?v=211"></script>
+  <script src="data/entries-c1.js?v=21"></script>
+  <script src="data/entries-c2.js?v=21"></script>
+  <script src="data/entries-c3.js"></script>
+  <script src="data/entries-c4.js?v=212"></script>
+  <script src="data/entries-c5.js?v=212"></script>
+  <script src="data/cards-catalog.js"></script>
+  <script src="data/appendices.js?v=212"></script>
+  <script src="typography.js?v=21"></script>
+  <script src="data/external-art.js?v=21"></script>
+  <script src="data/card-topics.js?v=21"></script>
+  <script src="research.js?v=21"></script>
+  <script src="records.js?v=21"></script>
+  <script src="archive.js?v=211"></script>
+  <script src="icons.js"></script>
+  <script src="reader.js?v=21"></script>
+  <script src="app.js?v=212"></script>
+</body>
+</html>
