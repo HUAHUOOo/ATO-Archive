@@ -33,20 +33,21 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
     const topics=db.research.byPage.get(profile)||[];
     const nested=d.blocks.length>1;
     const outer=prefix?1:0;
+    const asList=v=>Array.isArray(v)?v:(v?[v]:[]);
     d.blocks.forEach((b,n)=>{
       const add=(key,title,ls,style='',prose=false)=>{
         if(!ls?.length)return;
         const id=prefix+'b'+n+'-'+key;
         sections.push({id,title,ls,style,prose,n,key,b});
       };
+      const cardSecs=(b.sections||[]).map((s,i)=>({s,i,role:s.role||['visual','proto','adapt'][i%3]}));
       add('body',nested?b.titleCn:'剧情纪事',b.bodyParas,'',true);
       add('quote',b.quoteHeader||'原文摘录',b.quoteParas,'quoted');
-      add('proto','历史与神话原型',b.prototype?[b.prototype]:[],'proto');
-      add('adapt','游戏中的改写',b.adaptation?[b.adaptation]:[],'adapt');
-      (b.sections||[]).forEach((s,i)=>{
-        const role=s.role||['visual','proto','adapt'][i%3];
-        add('card'+i,s.heading,s.paras,role==='visual'?'':role,role==='visual');
-      });
+      cardSecs.filter(x=>x.role==='visual').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'',true));
+      add('proto','历史与神话原型',asList(b.prototype),'proto');
+      cardSecs.filter(x=>x.role==='proto').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'proto',false));
+      add('adapt','游戏中的改写',asList(b.adaptation),'adapt');
+      cardSecs.filter(x=>x.role==='adapt').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'adapt',false));
       add('meta','档案与出处',[...(b.meta||[]),...[b.citations,b.sourceLabel,b.chapter].filter(Boolean)],'meta');
     });
     const slots=sections.filter(s=>s.key!=='meta').flatMap(s=>s.ls.map((t,j)=>({
@@ -69,7 +70,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
           const id=s.id+'-p'+j;
           const lead=t.match(/^【([^】]{2,120})】/);
           const topic=topics.find(row=>prefix+row.anchor===id&&row.source.kind!=='card');
-          const title=topic?.title||lead?.[1];
+          const title=lead?.[1]||topic?.title;
           const sub=title&&(s.key==='body'||s.key==='card0');
           if(sub)children.push({id,label:title,depth:depth+1});
           const name=title?`<strong class="lead">${mark(title)}</strong>`:'';

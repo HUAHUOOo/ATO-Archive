@@ -214,9 +214,22 @@ for(const [id,stages] of all.series){
   const standard=stages.filter(t=>t.stage!=='master').flatMap(cardParas);
   assert.equal(master.length,new Set(master).size,id+' repeated paragraph');
   for(const t of standard)assert.ok(master.includes(t),id+' missing paragraph');
+  const stageCodes=new Set(stages.filter(t=>t.stage!=='master').flatMap(t=>(all.research.byPage.get(records.ref(t))||[]).flatMap(x=>x.blob.match(/[a-z]{2}\d{4}/g)||[])));
+  const masterBlob=all.resolve(id,'master').blob;
+  for(const code of stageCodes)assert.ok(masterBlob.includes(code),id+' master missing card code '+code);
   count+=master.length;
 }
-assert.equal(count,82);
+assert.equal(count,12);
+for(const d of [...all.normal,...[...all.series.values()].flat()]){
+  if(d.kind==='card')continue;
+  for(const b of d.blocks||[]){
+    for(const s of b.sections||[])assert.equal(s.role,'visual',d.id+' non-visual section '+s.role);
+    const asList=v=>Array.isArray(v)?v:(v?[v]:[]);
+    const leads=[...(b.bodyParas||[]),...(b.sections||[]).flatMap(s=>s.paras),...asList(b.prototype),...asList(b.adaptation)]
+      .map(t=>(t.match(/^【([^】]{2,120})】/)||[])[1]).filter(Boolean);
+    assert.equal(leads.length,new Set(leads).size,d.id+' repeated lead heading');
+  }
+}
 const surface=(db,d,q='')=>render(db,d,q).split('<article class="article">')[1].split('</article>')[0];
 const titles=Object.keys(window.archiveCardTopics);
 assert.equal(titles.length,137);
@@ -239,15 +252,14 @@ for(const db of [normal,all]){
   for(const t of db.research.topics){
     const dom=reader(t.source);
     assert.ok(dom.includes('id="'+t.anchor+'"'),t.topic);
-    if(t.slots.length)assert.ok(dom.includes(esc(t.title)),t.topic+' missing topic');
     const ids=t.slots.length?t.slots.map(s=>s.anchor):t.source.blocks[0].sections.flatMap((s,i)=>s.paras.map((_,j)=>'b0-card'+i+'-p'+j));
     for(const id of ids){
       const key=records.ref(t)+':'+id;
-      assert.ok(!sections.has(key)&&dom.includes('id="'+id+'"'),key);
+      assert.ok(dom.includes('id="'+id+'"'),key);
       sections.add(key);
     }
   }
-  assert.equal(sections.size,1485);
+  assert.equal(sections.size,1105);
   for(const k of db.catalog){
     const links=db.research.pagesFor(k);
     assert.ok(links.length,k.id);
@@ -259,8 +271,8 @@ for(const db of [normal,all]){
     assert.ok(db.results({view:'card',cycle:k.cycle,q:k.code}).some(t=>t.origin?.id===k.id),k.id);
   }
 }
-const golden={DC2104:['c4-lore-8_1','b0-card0-p3'],AJ0235:['c1-lore-8_3','b0-card0-p0'],EJ2391:['c5-lore-8_3','b0-card0-p1'],
-  EA2751:['c5-lore-8_1','b0-card0-p0'],DJ2359:['c4-lore-8_6','b0-card0-p6'],AR0585:['c1-bio-065','b0-card0-p1'],AS0581:['c1-bio-065','b0-card0-p2']};
+const golden={DC2104:['c4-lore-8_1','b0-body-p2'],AJ0235:['c1-lore-8_3','b0-body-p0'],EJ2391:['c5-lore-8_3','b0-body-p0'],
+  EA2751:['c5-lore-8_1','b0-body-p0'],DJ2359:['c4-lore-8_6','b0-body-p1'],AR0585:['c1-bio-065','b0-card0-p1'],AS0581:['c1-bio-065','b0-card0-p0']};
 for(const [q,[id,anchor]] of Object.entries(golden)){
   const first=all.results({view:'card',q})[0];
   assert.equal(first.id,id,q);assert.equal(first.anchor,anchor,q);
@@ -268,14 +280,14 @@ for(const [q,[id,anchor]] of Object.entries(golden)){
 for(let n=2685;n<=2689;n++)assert.equal(all.results({view:'card',q:'EB'+n})[0].id,'c5-card-039');
 assert.equal(all.results({view:'card',q:'ZJ1239'}).filter(t=>t.origin).length,2);
 assert.ok(all.resolve('c2-lore-8_5').blob.includes('bj0969《执政官肩甲》、bj0889《攻城塔肩甲》'));
-assert.equal(all.catalog.filter(k=>all.research.pagesFor(k)[0].specific).length,1363);
+assert.equal(all.catalog.filter(k=>all.research.pagesFor(k)[0].specific).length,1364);
 for(const q of ['大英博物馆','希罗','博物馆']){
   const matches=all.results({view:'catalog',q});
   assert.ok(matches.length);
   for(const d of matches)assert.ok(surface(all,d,q).includes('<mark>'+q+'</mark>'),q+' / '+d.code);
 }
 const figHtml=surface(all,all.resolve('c4-lore-8_1'));
-assert.ok(figHtml.indexOf('ur_board.jpg')>figHtml.indexOf('id="b0-card0-p3"')&&figHtml.indexOf('ur_board.jpg')<figHtml.indexOf('id="b0-card0-p4"'));
+assert.ok(figHtml.indexOf('ur_board.jpg')>figHtml.indexOf('id="b0-body-p2"')&&figHtml.indexOf('ur_board.jpg')<figHtml.indexOf('id="b0-body-p3"'));
 const advisors=surface(all,all.resolve('cross-argo-advisors','1'));
 assert.ok(advisors.indexOf('socrates_death_david')>advisors.indexOf('id="b1-body"'));
 assert.ok(advisors.indexOf('agrippa_bust_louvre')>advisors.indexOf('id="b3-body"'));
@@ -288,4 +300,4 @@ assert.ok(surface(all,all.resolve('c5-lore-7_1')).includes('《2001 太空漫游
 assert.equal(all.art.length,raw.manifest.totals.lorePlatesUsed);
 assert.equal(all.catalog.filter(d=>d.images.length).length,raw.manifest.totals.catalogWithImg);
 assert.equal(additions.length,raw.manifest.totals.referencePlates);
-console.log('Verified: 164 aliases; 196 studies / 1485 paragraphs; 82 master paragraphs; 1432 card routes; source captions, anchors and record migration.');
+console.log('Verified: 164 aliases; 196 studies / 1105 unified paragraphs; 0 duplicate proto/adapt sections; 1432 card routes (1364 specific); source captions, anchors and record migration.');

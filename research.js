@@ -27,30 +27,10 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     EJ9901:'c5-anth-034',EJ9897:'c5-anth-035',EJ2992:'cross-typhon',EJ2993:'cross-typhon',EU3144:'cross-titanx-medea',
     EQ2635:'cross-olympians',EQ2637:'cross-olympians',EC3204:'c5-lore-9_3',EJ2391:'c5-bio-044',EJ2884:'c5-card-002',EB2699:'c5-card-039'
   };
-  const toCards=new Map(),toPages=new Map(),byPage=new Map(),topics=[],starts=new Map();
+  const toCards=new Map(),toPages=new Map(),byPage=new Map(),topics=[],starts=new Map(),slotsByDoc=new Map();
   const ref=d=>d.id+(d.stage?'@'+d.stage:'');
   const visible=id=>series.has(id);
-  const cardTopics=window.archiveCardTopics;
-  for(const d of normal)if(d.kind==='card'){
-    const row={...d,topic:d.id,source:d,title:d.title,anchor:'b0-card0-p0',slots:[]};
-    topics.push(row);byPage.set(ref(d),[row]);
-  }
-  // The order and lengths come from the original sections; never maintain a second copy of the prose.
-  for(const [old,[title,...lengths]] of Object.entries(cardTopics)){
-    const d=resolve(old);
-    if(!d)continue;
-    const key=ref(d),start=starts.get(key)||[0,0,0],ss=d.blocks[0].sections;
-    const slots=ss.flatMap((s,i)=>s.paras.slice(start[i],start[i]+lengths[i])
-      .map((text,j)=>({text,anchor:'b0-card'+i+'-p'+(start[i]+j)})));
-    const row=index({id:d.id,stage:d.stage,kind:'card',cycle:d.cycle,title,source:d,topic:old,
-      images:[],anchor:slots[0]?.anchor,slots},slots.map(s=>s.text));
-    row.images=d.images;
-    starts.set(key,start.map((n,i)=>n+lengths[i]));
-    if(!byPage.has(key))byPage.set(key,[]);
-    byPage.get(key).push(row);topics.push(row);
-  }
-  topics.sort((a,b)=>a.topic.localeCompare(b.topic));
-  const slotsByDoc=new Map();
+  const asList=v=>Array.isArray(v)?v:(v?[v]:[]);
   function paragraphs(d){
     if(!slotsByDoc.has(d)){
       const out=[];
@@ -58,14 +38,41 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
         const add=(part,lines,boost=0)=>lines?.forEach((text,j)=>out.push({text,anchor:'b'+i+'-'+part+'-p'+j,boost}));
         b.sections?.forEach((s,n)=>add('card'+n,s.paras,n===0?9:6));
         add('body',b.bodyParas,3);add('quote',b.quoteParas);
-        if(b.prototype)add('proto',[b.prototype]);
-        if(b.adaptation)add('adapt',[b.adaptation]);
+        if(b.prototype)add('proto',asList(b.prototype));
+        if(b.adaptation)add('adapt',asList(b.adaptation));
         add('meta',b.meta?.map(m=>m.join(' ')),-15);
       });
       slotsByDoc.set(d,out);
     }
     return slotsByDoc.get(d);
   }
+  const cardTopics=window.archiveCardTopics;
+  for(const d of normal)if(d.kind==='card'){
+    const row={...d,topic:d.id,source:d,title:d.title,anchor:'b0-card0-p0',slots:[]};
+    topics.push(row);byPage.set(ref(d),[row]);
+  }
+  // The order and lengths come from the original sections; never maintain a second copy of the prose.
+  for(const [old,[title,...spec]] of Object.entries(cardTopics)){
+    const d=resolve(old);
+    if(!d)continue;
+    const key=ref(d);
+    let slots;
+    if(Array.isArray(spec[0])){
+      const byAnchor=new Map(paragraphs(d).map(p=>[p.anchor,p.text]));
+      slots=spec[0].filter(a=>byAnchor.has(a)).map(a=>({text:byAnchor.get(a),anchor:a}));
+    }else{
+      const start=starts.get(key)||[0,0,0],ss=d.blocks[0].sections||[];
+      slots=ss.flatMap((s,i)=>(s.paras||[]).slice(start[i],start[i]+spec[i])
+        .map((text,j)=>({text,anchor:'b0-card'+i+'-p'+(start[i]+j)})));
+      starts.set(key,start.map((n,i)=>n+spec[i]));
+    }
+    const row=index({id:d.id,stage:d.stage,kind:'card',cycle:d.cycle,title,source:d,topic:old,
+      images:[],anchor:slots[0]?.anchor,slots},slots.map(s=>s.text));
+    row.images=d.images;
+    if(!byPage.has(key))byPage.set(key,[]);
+    byPage.get(key).push(row);topics.push(row);
+  }
+  topics.sort((a,b)=>a.topic.localeCompare(b.topic));
   function locate(d,k,number=''){
     let best=0,anchor='';
     const codes=(number?[number]:[...k.numbers]).map(x=>x.toUpperCase());

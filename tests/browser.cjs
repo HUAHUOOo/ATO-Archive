@@ -59,8 +59,8 @@ async function run(){
     }
     await go('v=card&c=4&q=DC2104');
     await click('.result .row-link');
-    assert.equal(await loc('#b0-card0-p3 .match').innerText(),'DC2104');
-    assert.ok(await loc('#b0-card0-p3').evaluate(el=>el.getBoundingClientRect().top>100&&el.getBoundingClientRect().top<innerHeight));
+    assert.equal(await loc('#b0-body-p2 .match').innerText(),'DC2104');
+    assert.ok(await loc('#b0-body-p2').evaluate(el=>el.getBoundingClientRect().top>100&&el.getBoundingClientRect().top<innerHeight));
     await click('.article [data-zoom$="/ur_board.jpg"]');
     assert.ok(await loc('#viewer').isVisible());
     const img=await loc('#viewer img').getAttribute('src');
@@ -71,8 +71,8 @@ async function run(){
     await go('v=all&entry=c1-card-025');
     assert.equal(await loc('h1').first().innerText().then(s=>s.includes('赫尔墨斯追击者')),true);
     assert.ok(p.url().includes('at=b0-card0-p0'));
-    await loc('.toc [data-jump="b0-card1"]').evaluate(el=>el.click());
-    const top=()=>loc('#b0-card1').evaluate(el=>el.getBoundingClientRect().top);
+    await loc('.toc [data-jump="b0-proto"]').evaluate(el=>el.click());
+    const top=()=>loc('#b0-proto').evaluate(el=>el.getBoundingClientRect().top);
     const targetY=await top();
     await loc('.reader-head [data-act=type]').evaluate(el=>el.click());
     await loc('#size').selectOption('22');

@@ -34,12 +34,13 @@ window.makeArchive = function (db) {
   const romans = ['','I','II','III','IV','V'];
   const volume = c => db.manifest.cycles[c].title.replace(/^.*?：/,'');
   const clean = v => String(v ?? '').trim();
+  const asList = v => Array.isArray(v) ? v : (v ? [v] : []);
   const strip = v => clean(v).replace(/^【[^】]*】/,'').trim();
   const termList = q => [...new Set(clean(q).toLowerCase().split(/\s+/).filter(Boolean))].slice(0,12);
   const stages = p => volumes.filter(c=>p.stages[c]);
   function blockLines(b) {
     return [...(b.bodyParas||[]),...(b.quoteParas||[]),...(b.sections||[]).flatMap(s=>[...s.paras,s.heading]),
-      b.prototype,b.adaptation,b.citations,b.sourceLabel,b.quoteHeader,b.chapter,...(b.meta||[]).map(m=>m.join(' '))].filter(Boolean);
+      ...asList(b.prototype),...asList(b.adaptation),b.citations,b.sourceLabel,b.quoteHeader,b.chapter,...(b.meta||[]).map(m=>m.join(' '))].filter(Boolean);
   }
   function index(d,lines) {
     d.lines = [...lines,...d.images.flatMap(i=>[i.caption,i.museum,i.context])].filter(Boolean).map(clean);
@@ -54,7 +55,7 @@ window.makeArchive = function (db) {
     if(has(d.title)||has(d.en))return '标题';
     if(d.origin)return matchSource(d.origin,terms);
     const bs=d.parts?.flatMap(p=>p.blocks)||d.blocks||[];
-    if(bs.some(b=>[...b.bodyParas||[],...b.quoteParas||[],b.prototype,b.adaptation].some(has)))return '正文';
+    if(bs.some(b=>[...b.bodyParas||[],...b.quoteParas||[],...asList(b.prototype),...asList(b.adaptation)].some(has)))return '正文';
     if(bs.some(b=>b.sections?.some(s=>s.paras.some(has)||has(s.heading))))return '卡牌小节';
     if(d.images.some(i=>[i.caption,i.museum,i.context].some(has)))return '图注与馆藏';
     if(bs.some(b=>[b.citations,b.sourceLabel,b.chapter,...(b.meta||[]).flat()].some(has)))return '档案与出处';
@@ -66,7 +67,7 @@ window.makeArchive = function (db) {
     const v=e.ccVariant, b={...e,...v};
     const keys=new Set((v.meta||[]).map(([key])=>key));
     if(v.meta)b.meta=[...v.meta,...(e.meta||[]).filter(([key])=>!keys.has(key))];
-    if(e.sections)b.sections=e.sections;
+    b.sections=e.sections;
     if(e.id==='c5-lore-7_1'){
       b.bodyParas=[...new Set([...e.bodyParas,...v.bodyParas])];
       b.prototype=e.prototype;
@@ -76,7 +77,7 @@ window.makeArchive = function (db) {
   function masterBlocks(p){
     const blocks=p.fullMaster.blocks.map(b=>({...b,sections:[...(b.sections||[])],meta:[...(b.meta||[])]}));
     const key=t=>t.replace(/^【[^】]+】/,'').replace(/\s/g,'');
-    const seen=new Set(blocks.flatMap(b=>b.sections.flatMap(s=>s.paras.map(key))));
+    const seen=new Set(blocks.flatMap(b=>[...(b.bodyParas||[]),...(b.sections||[]).flatMap(s=>s.paras)].map(key)));
     const dest=blocks[p.id==='cross-argo-nemesis'?1:0];
     for(const c of stages(p))for(const b of p.stages[c].blocks){
       for(const s of b.sections||[]){
