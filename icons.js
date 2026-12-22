@@ -1,5 +1,6 @@
 window.symbol = (() => {
   const paths = {
+    refresh:'M20 10a8 8 0 0 0-13.7-3.7L4 9m0-5v5h5M4 14a8 8 0 0 0 13.7 3.7L20 15m0 5v-5h-5',
     home:'M3 10 12 3l9 7v10H3zM9 20v-7h6v7',
     book:'M12 6C10 4 5 4 2 5v14q5-2 10 1 5-3 10-1V5c-3-1-8-1-10 1v14',
     person:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 1 1 16 0Z',

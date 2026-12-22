@@ -209,7 +209,9 @@
   const titles=['','米诺斯文明的王权、匠人与迷宫','从斯巴达到温泉关，重访英雄与诸神','德尔斐的神谕与烈日下的时间之谜','波斯帝国、巴别塔与永恒的花园','深海、回声与亚特兰蒂斯的记忆'];
   const covers=['','knossos_bull_leaping','thermopylae_david','phaethon_fall_rubens','bruegel_tower_of_babel','delos_terrace_lions'];
   function rowTitle(name,sub,view,cycle=0){
-    return `<div class="row-title"><h2>${name}</h2><small>${sub}</small><button data-view="${view}" data-c="${cycle}" class="more">查看全部 ${ico('arrow',16)}</button></div>`;
+    const shuffle=cycle?`<button type="button" data-shuffle="${view}" aria-controls="home-${view}" aria-label="${name}，换一批">${ico('refresh',16)}换一批</button>`:'';
+    return `<div class="row-title"><h2>${name}</h2><small>${sub}</small>
+      <div class="row-actions">${shuffle}<button data-view="${view}" data-c="${cycle}" class="more">查看全部 ${ico('arrow',16)}</button></div></div>`;
   }
   function label(d){
     return [d.parts?'连读':d.cycle?'卷 '+R[d.cycle]:'全卷',names[d.kind],d.kind==='item'||d.origin?d.code:'',records.completed(prefs,d)?'已读':''].filter(Boolean).join(' · ');
@@ -222,28 +224,66 @@
     return `<article class="tile">${openLink(d,`<div class="frame">${img}</div><h3>${esc(title)}</h3><p>${esc(small)}</p>`,'tile-open')}${starButton(d)}</article>`;
   }
 
+  // Keep each volume's picks while reading, but never carry them into a new visibility scope.
+  const homeRows=new Map();
+  const readingKinds=['lore','anthology','card'];
+  function pickHome(view,c,used,previous){
+    let pool=view==='all'
+      ?db.normal.filter(d=>d.cycle===c&&readingKinds.includes(d.kind))
+      :db.results({view,cycle:c});
+    if(previous){
+      const skip=new Set(previous.map(({doc})=>doc.id));
+      pool=pool.filter(d=>!skip.has(d.id));
+      for(let i=pool.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [pool[i],pool[j]]=[pool[j],pool[i]];
+      }
+    }else if(view==='people'&&c===1){
+      const featured=['c1-bio-001','cross-theseus-trio','cross-daedalus-icarus','cross-sisyphus'];
+      pool=[...new Set([...featured.map(id=>pool.find(d=>d.id===id)).filter(Boolean),...pool])];
+    }
+    const chosen=[];
+    function take(doc){
+      if(chosen.some(x=>x.doc===doc))return false;
+      const picture=doc.images.find(img=>!used.has(img.src));
+      if(!picture)return false;
+      used.add(picture.src);
+      chosen.push({doc,picture});
+      return true;
+    }
+    // Give each reading category one slot, then fill any gap from the same volume.
+    if(view==='all')for(const kind of readingKinds)pool.some(d=>d.kind===kind&&take(d));
+    const limit=view==='all'?3:4;
+    for(const doc of pool){
+      if(chosen.length===limit)break;
+      take(doc);
+    }
+    return chosen;
+  }
+  function homeItems(view,items){
+    return items.map(({doc,picture})=>view==='all'?resultRow(doc,[],picture):tile(doc,picture,view==='people')).join('');
+  }
+  function shuffleHome(view){
+    const c=route.cycle||db.cycles.at(-1),rows=homeRows.get(c);
+    const used=new Set([rows.cover.raw.src]);
+    for(const key of ['people','all','art'])for(const {picture} of rows[key])used.add(picture.src);
+    const next=pickHome(view,c,used,rows[view]);
+    if(next.length<rows[view].length)return toast('本卷暂无更多可更换的词条');
+    rows[view]=next;
+    $('#home-'+view).innerHTML=homeItems(view,next);
+  }
   function home(){
     const c=route.cycle||db.cycles.at(-1);
     const vol=window.__ATO_DB__.manifest.cycles[c];
-    const cover=db.art.find(a=>a.raw.id===covers[c])||db.art[0];
+    if(!homeRows.has(c)){
+      const cover=db.art.find(a=>a.raw.id===covers[c])||db.art[0];
+      const used=new Set([cover.raw.src]),rows={cover};
+      for(const view of ['people','all','art'])rows[view]=pickHome(view,c,used);
+      homeRows.set(c,rows);
+    }
+    const rows=homeRows.get(c),{cover}=rows;
     const buttons=volumes.map(k=>`<button data-volume="${k}" aria-pressed="${c===k}"><b>${R[k]}</b><span>${volume(k)}</span>${db.cycles.includes(k)?'':ico('lock',13)}</button>`).join('');
     const recent=prefs.recent.map(fromRef).filter(Boolean).slice(0,3);
-    const people=db.results({view:'people',cycle:c});
-    const featured=c===1?['c1-bio-001','cross-theseus-trio','cross-daedalus-icarus','cross-sisyphus'].map(id=>people.find(p=>p.id===id)).filter(Boolean):[];
-    const used=new Set([cover?.raw.src]);
-    const portraits=[];
-    for(const p of [...new Set([...featured,...people])]){
-      const img=p.images.find(i=>!used.has(i.src));
-      if(img){used.add(img.src);portraits.push(tile(p,img,true))}
-      if(portraits.length===4)break;
-    }
-    const collection=['lore','anthology','card'];
-    const further=collection.map(kind=>{
-      const d=db.normal.find(x=>x.cycle===c&&x.kind===kind&&x.images.some(i=>!used.has(i.src)));
-      if(!d)return '';
-      const i=d.images.find(i=>!used.has(i.src));used.add(i.src);
-      return resultRow(d,[],i);
-    }).join('');
     return `<section class="feature">
       <img class="mural" src="${esc(cover.raw.src)}" alt="${esc(cover.title)}">
       <div class="intro">
@@ -257,11 +297,12 @@
     </section>
     <div class="volumes" aria-label="切换故事集">${buttons}</div>
     ${rowTitle('核心人物','PERSONAE','people',c)}
-    <div class="portraits">${portraits.join('')}</div>
-    ${recent.length?rowTitle('继续阅读','RECENT','recent')+'<div class="recent">'+recent.map(d=>openLink(d,ico('clock',17)+esc(d.title),'resume')).join('')+'</div>':''}
-    ${rowTitle('考据选读','SELECTED TEXTS','all',c)}<div class="rows">${further}</div>
+    <div class="portraits" id="home-people" aria-live="polite">${homeItems('people',rows.people)}</div>
+    ${rowTitle('考据选读','SELECTED TEXTS','all',c)}
+    <div class="rows" id="home-all" aria-live="polite">${homeItems('all',rows.all)}</div>
     ${rowTitle('艺术图录','COLLECTION','art',c)}
-    <div class="portraits">${db.results({view:'art',cycle:c}).filter(d=>!used.has(d.raw.src)).slice(0,4).map(d=>tile(d,d.raw)).join('')}</div>`;
+    <div class="portraits" id="home-art" aria-live="polite">${homeItems('art',rows.art)}</div>
+    ${recent.length?rowTitle('继续阅读','RECENT','recent')+'<div class="recent">'+recent.map(d=>openLink(d,ico('clock',17)+esc(d.title),'resume')).join('')+'</div>':''}`;
   }
   function resultRow(d,terms,picture=d.images[0]){
     const snip=[lib.matchedCode(d,terms),lib.snippet(d,terms)].filter(Boolean).join(' · ');
@@ -534,6 +575,7 @@
     }
     $('#rail').inert=$('#bar').inert=false;
     db=nextDb;
+    homeRows.clear();
     if(local){
       save(x=>Object.assign(x,target));
       const next={...route,cycle:0,kind:'',limit:36};
@@ -708,6 +750,8 @@
       const adjacent=!!el.closest('.adjacent');
       const find=new URLSearchParams(el.hash.slice(1)).get('find')||'';
       visit({...route,entry:target.id,stage:target.stage||'',find,anchor:d.at||'',from:d.from||'',place:''},adjacent);
+    }else if(d.shuffle){
+      shuffleHome(d.shuffle);
     }else if(d.volume){
       const c=+d.volume;
       if(db.cycles.includes(c))visit(page('home',{cycle:c}),true);

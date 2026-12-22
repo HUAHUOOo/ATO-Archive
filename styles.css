@@ -96,7 +96,12 @@ kbd{border:1px solid var(--line);font-size:13px;padding:0 7px;border-radius:4px}
 .row-title,.list-heading{display:flex;align-items:center;gap:14px;margin:35px 0 17px}
 .row-title h2{letter-spacing:.06em}
 .row-title small,.eyebrow{font:12px/1.6 Georgia,var(--ui);letter-spacing:.13em;color:var(--gold)}
-.row-title .more,.list-heading .more{margin-left:auto}
+.row-actions,.list-heading .more{margin-left:auto}
+.row-actions{display:flex;align-items:center;gap:17px;white-space:nowrap}
+.row-actions button{min-height:36px}
+[data-shuffle]{gap:6px;color:var(--accent);font-size:14px;border:1px solid var(--line);border-radius:6px;padding:0 12px}
+[data-shuffle]:hover{background:var(--soft);border-color:var(--gold)}
+[data-shuffle]:active svg{transform:rotate(45deg)}
 .portraits,.gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:21px}
 .tile{position:relative;min-width:0}
 .tile-open{display:block}
@@ -233,7 +238,15 @@ dialog.drawer{inset:0 auto 0 0;max-height:none;margin:0;border-radius:0;--side:2
   .tile .star{top:6px;right:6px}
   .portraits,.gallery{column-gap:12px}
   .row-title small{font-size:9px}
+  .row-title:has([data-shuffle]) small{display:none}
+  .row-actions{gap:11px}
+  .row-actions button{min-height:40px;gap:4px}
+  [data-shuffle]{padding:0 8px;font-size:13px}
   .options .more{font-size:12px}
   #panel:not(.drawer){padding:22px 19px}
+}
+@media(max-width:359px){
+  .row-title h2{font-size:20px}
+  .row-actions .more svg{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
