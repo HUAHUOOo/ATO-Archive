@@ -1,9 +1,8 @@
 /* Only documents returned by build() may be searched, linked, or rendered. */
 window.makeArchive = function (db) {
   "use strict";
-  const volumes = [1,2,3,4,5];
-  const singles = volumes.flatMap(c => db.cycles[c] || []);
-  const profiles = db.crossProfiles;
+  const volumes = window.archiveVolumes.ids;
+  const profiles = db.profileIndex;
   const illustrations = window.archiveIllustrations(db);
   // Only the card code defines membership. A group label often contains the
   // first and last IDs of the entire deck, and a note may mention other cards.
@@ -23,13 +22,6 @@ window.makeArchive = function (db) {
   function matchedCode(d,terms){
     return terms.find(t=>isCardNumber(t)&&d.numbers?.has(t)&&!d.code.toLowerCase().includes(t))?.toUpperCase()||'';
   }
-  const keys = new Map();
-  const cards = db.cardCatalog.map(k => {
-    const stem = `card-${k.cycle}-${k.code}`;
-    const nth = (keys.get(stem) || 0) + 1;
-    keys.set(stem,nth);
-    return {...k,id:nth===1?stem:stem+'-'+nth};
-  });
   const names = {bio:'人物与地标',cross:'跨卷人物',lore:'世界与器物',card:'卡牌考据',anthology:'原文考据',item:'卡牌名录',art:'艺术图录',appendix:'附录'};
   const romans = ['','I','II','III','IV','V'];
   const volume = c => db.manifest.cycles[c].title.replace(/^.*?：/,'');
@@ -52,13 +44,14 @@ window.makeArchive = function (db) {
     if(!terms.length)return '';
     const has=t=>typeof t==='string'&&terms.some(q=>t.toLowerCase().includes(q));
     if(terms.some(q=>d.numbers?.has(q))||has(d.code))return '卡牌编码';
-    if(has(d.title)||has(d.en))return '标题';
+    if(has(d.title)||has(d.en))return d.slots?.length?'专题别名':'标题';
     if(d.origin)return matchSource(d.origin,terms);
     const bs=d.parts?.flatMap(p=>p.blocks)||d.blocks||[];
     if(bs.some(b=>[...b.bodyParas||[],...b.quoteParas||[],...asList(b.prototype),...asList(b.adaptation)].some(has)))return '正文';
     if(bs.some(b=>b.sections?.some(s=>s.paras.some(has)||has(s.heading))))return '卡牌小节';
     if(d.images.some(i=>[i.caption,i.museum,i.context].some(has)))return '图注与馆藏';
     if(bs.some(b=>[b.citations,b.sourceLabel,b.chapter,...(b.meta||[]).flat()].some(has)))return '档案与出处';
+    if(d.topicAliases?.some(a=>has(a.title)))return '专题别名';
     return d.kind==='item'?'卡牌备注':d.kind==='art'?'图像资料':'正文';
   }
   // Variant prose is editorial, not append-only. Keep shared card dossiers
@@ -111,24 +104,33 @@ window.makeArchive = function (db) {
   function build(progress) {
     const full=progress.full===true;
     const cycles=volumes.filter(c=>full||progress.cycles.includes(c));
+    // Use the same filtered passages for the index, excerpts, links and reader.
+    const selected=window.archiveVolumes.assemble(db,cycles,full);
+    const visible=window.archiveVisibleData(selected,cycles,full);
+    const singles=cycles.flatMap(c=>visible.cycles[c]);
     const allowed=e=>full||(!e.spoilerOnly&&cycles.includes(e.cycle));
     const normal=singles.filter(allowed).map(e=>single(e,full));
     const series=new Map(), byId=new Map(normal.map(d=>[d.id,d]));
-    for(const p of profiles) {
+    for(const p of visible.crossProfiles) {
       const parts=stages(p).filter(c=>cycles.includes(c)).map(c=>cross(p,c));
       if(!parts.length)continue;
       if(full)parts.push(cross(p,'master'));
       series.set(p.id,parts);
       byId.set(p.id,parts.at(-1));
     }
-    const catalog=cards.filter(allowed).map(k=>{
+    const keys=new Map();
+    const catalog=visible.cardCatalog.filter(allowed).map(row=>{
+      const stem='card-'+row.cycle+'-'+row.code;
+      const nth=(keys.get(stem)||0)+1;
+      keys.set(stem,nth);
+      const k={...row,id:nth===1?stem:stem+'-'+nth};
       const images=illustrations.card(k);
       return index({id:k.id,kind:'item',raw:k,cycle:k.cycle,
         title:k.nameCn,en:k.nameEn,code:k.code,numbers:numbersFor(k.code),images},
         [k.note,k.group]);
     });
     // Links and local reading records use the original IDs, not array positions.
-    const appendices=db.appendices.filter(allowed).map(a=>
+    const appendices=visible.appendices.filter(allowed).map(a=>
       index({id:a.id,kind:'appendix',cycle:a.cycle,title:a.title,images:[],raw:a},[a.intro,...a.rows.map(r=>r.join(' ')),...a.headers]));
     for(const d of [...catalog,...appendices])byId.set(d.id,d);
     const topics=[...normal,...Array.from(series.values()).flat()];
@@ -165,7 +167,11 @@ window.makeArchive = function (db) {
     const research=window.archiveResearch({normal,series,catalog,resolve,index,matches,termsForCode:matchedCode});
     for(const rows of research.byPage.values()){
       const d=rows[0].source;
-      if(d.kind!=='card')index(d,[...d.lines,...rows.map(t=>t.title)]);
+      if(d.kind==='card')continue;
+      d.topicAliases=rows.map(({title,anchor})=>({title,anchor}));
+      const names=rows.map(t=>t.title);
+      d.lines.push(...names);
+      d.blob+=' '+names.join(' ').toLowerCase();
     }
     function inCycle(d,cycle){
       if(!cycle)return true;
@@ -206,7 +212,13 @@ window.makeArchive = function (db) {
         const prior=chosen.get(d.id);
         if(!prior||prior.score<=score)chosen.set(d.id,{d,score});
       }
-      return [...chosen.values()].sort((a,b)=>b.score-a.score).map(x=>x.d);
+      return [...chosen.values()].sort((a,b)=>b.score-a.score).map(({d})=>{
+        if(!terms.length||!d.blocks)return d;
+        const alias=d.topicAliases?.find(a=>terms.some(q=>a.title.toLowerCase().includes(q)));
+        if(alias&&matchSource(d,terms)==='专题别名')return {...d,anchor:alias.anchor};
+        const anchor=terms.length>1&&research.bestPassage(d,terms);
+        return anchor?{...d,anchor}:d;
+      });
     }
     function related(d) {
       const refs=new Set(d.images.map(i=>i.src)),links=new Set();

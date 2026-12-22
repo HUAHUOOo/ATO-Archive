@@ -3,16 +3,28 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path');
 const base=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(base,p),'utf8');
-const get=name=>JSON.parse(read('data/'+name+'.js').trim().split('\n').pop().replace(/^[^=]*=\s*/,'').replace(/;$/,''));
-const cycles=Object.fromEntries([1,2,3,4,5].map(c=>[c,get('entries-c'+c)]));
-const raw={cycles,crossProfiles:get('cross-profiles'),cardCatalog:get('cards-catalog'),appendices:get('appendices'),manifest:get('manifest')};
 global.window={};
-for(const f of ['data/external-art','data/card-topics','research','archive','reader','typography','icons'])require('../'+f+'.js');
+for(const f of require('./data-files.cjs').files())require('../'+f+'.js');
+const raw=window.__ATO_DB__;
+const cycles=window.archiveVolumes.assemble(raw,window.archiveVolumes.ids,true).cycles;
 const lib=window.makeArchive(raw);
 for(const [,p] of read('index.html').matchAll(/(?:href|src)="([^"#?]+)(?:\?[^"]*)?"/g))assert.ok(fs.existsSync(path.join(base,p)),p);
 const all=lib.build({full:true,cycles:[1]});
 assert.equal(all.catalog.length,1432);
 assert.equal(all.art.length,203);
+assert.equal(Object.keys(raw.images).length,all.art.length);
+// A volume may own the reason an illustration is relevant, not another
+// copy of its credits, license, URL or image path.
+function checkReferences(value){
+  if(!value||typeof value!=='object')return;
+  if(value.imageId)assert.ok(Object.hasOwn(raw.images,value.imageId),value.imageId);
+  if(Array.isArray(value.images))for(const ref of value.images){
+    assert.ok(Object.hasOwn(raw.images,ref.id),ref.id);
+    assert.ok(Object.keys(ref).every(k=>['id','matchReason'].includes(k)),ref.id);
+  }
+  for(const nested of Object.values(value))checkReferences(nested);
+}
+checkReferences(raw.packs);
 assert.equal(all.normal.length,584);
 assert.equal(all.series.size,22);
 assert.equal(all.appendices.length,7);
@@ -72,7 +84,7 @@ const gods=all.results({q:'三大神之形态',cycle:5});
 assert.equal(gods[0].id,'c5-bio-044');
 assert.deepEqual(gods.filter(d=>lib.matchSource(d,['三大神之形态'])!=='档案与出处').map(d=>d.id),['c5-bio-044']);
 assert.ok(gods.length>1 && gods.slice(1).every(d=>d.blocks.some(b=>b.chapter?.includes('三大神之形态'))));
-for(const f of ['entries-c1','entries-c2','entries-c3','entries-c4','entries-c5','cross-profiles','cards-catalog','appendices','external-art']){
+for(const f of ['entries-c1','entries-c2','entries-c3','entries-c4','entries-c5','entries-full','cross-profiles','cards-catalog','appendices','external-art','images']){
   const t=read('data/'+f+'.js');
   for(const bad of [/特里斯梅吉斯特斯/,/特里斯墨吉斯托斯/,/特里斯墨吉斯(?!忒斯)/,/赫尔墨斯追猎者/,/忆识剧场/,/凯法利尼亚/,/德尔菲/]){
     assert.ok(!bad.test(t),'Non-official term '+bad+' in '+f);
@@ -95,6 +107,14 @@ assert.equal(new Set(all.art.map(a=>decodeURIComponent(a.raw.sourceUrl))).size,a
 const hashes=new Set();
 for(const {raw:i} of all.art){
   assert.match(i.src,/^assets\/img\/(lore|references)\/[\w-]+\.(jpg|png)$/);
+  assert.equal(raw.images[i.id]?.src,i.src);
+  for(const width of [240,480]){
+    const thumb=i.src.replace('assets/img/','assets/thumbs/'+width+'/').replace(/\.\w+$/,'.webp');
+    const data=fs.readFileSync(path.join(base,thumb));
+    assert.equal(data.toString('ascii',0,4),'RIFF',thumb);
+    assert.equal(data.readUInt32LE(4)+8,data.length,thumb);
+    assert.equal(data.toString('ascii',8,12),'WEBP',thumb);
+  }
   const buf=fs.readFileSync(path.join(base,i.src));
   assert.ok(buf.length>1000 && [0xffd8,0x8950].includes(buf.readUInt16BE(0)),i.src);
   const hash=require('node:crypto').createHash('sha256').update(buf).digest('hex');
@@ -157,6 +177,18 @@ console.log('Read views rendered:',renders);
 for(let mask=1;mask<32;mask++){
   const cycles=lib.volumes.filter(c=>mask&(1<<(c-1)));
   const db=lib.build({cycles});
+  if(cycles.includes(4)){
+    for(const q of ['8668','8664'])for(const view of ['all','appendix']){
+      assert.equal(db.results({view,q}).some(d=>d.id==='appendix-13'),cycles.includes(5));
+    }
+  }
+  if(cycles.includes(1)){
+    for(const [q,c] of [['恶咒',3],['开掘',2]]){
+      for(const id of ['c1-lore-8_8','card-1-C1-TITAN-SKYSEER']){
+        assert.equal(db.resolve(id).blob.includes(q),cycles.includes(c),id+' '+q);
+      }
+    }
+  }
   for(const d of db.results({view:'art',kind:'references'})){
     assert.ok(d.raw.reference&&d.raw.credit&&d.raw.sourceUrl);
     assert.ok(d.raw.refs.every(x=>cycles.includes(x.cycle)));
@@ -180,8 +212,12 @@ for(let mask=1;mask<32;mask++){
 console.log('All 31 safe progress combinations, cross-volume boundaries, card collisions, images and 0076 passed.');
 
 // v2.1: prove the prose survives editorial merges, not just the redirect.
-require('../records.js');
 const records=window.archiveRecords(lib);
+for(const profile of raw.profileIndex){
+  for(const c of profile.cycles){
+    assert.deepEqual(profile.chapters[c],records.chapterIds(raw.packs[c].stages[profile.id]),profile.id+'@'+c);
+  }
+}
 const normal=lib.build({cycles:lib.volumes});
 const legacy=records.migrate({
   saved:['c1-card-025','c1-bio-065','c1-bio-043','c1-bio-044','c5-card-029'],
@@ -259,7 +295,7 @@ for(const db of [normal,all]){
       sections.add(key);
     }
   }
-  assert.equal(sections.size,1105);
+  assert.equal(sections.size,1109);
   for(const k of db.catalog){
     const links=db.research.pagesFor(k);
     assert.ok(links.length,k.id);
@@ -267,12 +303,24 @@ for(const db of [normal,all]){
       assert.equal(x.cycle,k.cycle,k.code);
       assert.ok(db.research.cardsFor(x).includes(k),x.id+' reverse link');
       assert.ok(reader(x).includes('id="'+x.anchor+'"'),x.id+' / '+x.anchor);
+      assert.equal(x.specific,['code','combined','range','name'].includes(x.evidence),k.code);
+      assert.equal(x.anchor==='cards',x.evidence==='background',k.code);
+      assert.equal(/-meta-/.test(x.anchor),x.evidence==='meta',k.code);
+    }
+    if(k.numbers.size>1)for(const n of k.numbers){
+      const [page]=db.research.pagesFor(k,[n]);
+      assert.ok(page&&page.cycle===k.cycle&&reader(page).includes('id="'+page.anchor+'"'),n);
+      const hit=db.results({view:'card',cycle:k.cycle,q:n}).find(t=>t.origin===k);
+      assert.ok(hit&&hit.anchor===page.anchor&&hit.id===page.id&&hit.stage===page.stage,n);
     }
     assert.ok(db.results({view:'card',cycle:k.cycle,q:k.code}).some(t=>t.origin?.id===k.id),k.id);
   }
 }
 const golden={DC2104:['c4-lore-8_1','b0-body-p2'],AJ0235:['c1-lore-8_3','b0-body-p0'],EJ2391:['c5-lore-8_3','b0-body-p0'],
-  EA2751:['c5-lore-8_1','b0-body-p0'],DJ2359:['c4-lore-8_6','b0-body-p1'],AR0585:['c1-bio-065','b0-card0-p1'],AS0581:['c1-bio-065','b0-card0-p0']};
+  EA2751:['c5-lore-8_1','b0-body-p0'],DJ2359:['c4-lore-8_6','b0-body-p1'],AR0585:['c1-bio-065','b0-card0-p1'],
+  AS0581:['c1-bio-065','b0-card0-p2'],AS0420:['c1-card-004','b0-card0-p0'],BA1026:['c2-lore-7_6','b0-body-p1'],
+  DJ2386:['c4-lore-8_7','b0-body-p0'],BJ0963:['c2-lore-8_5','b0-body-p0'],DU2514:['cross-dahaka','b0-card0-p0'],
+  DH2064:['c4-bio-040','b0-body-p1'],BB1228:['c2-card-037','b0-card0-p2'],BB1236:['c2-card-037','b0-card0-p1']};
 for(const [q,[id,anchor]] of Object.entries(golden)){
   const first=all.results({view:'card',q})[0];
   assert.equal(first.id,id,q);assert.equal(first.anchor,anchor,q);
@@ -280,7 +328,39 @@ for(const [q,[id,anchor]] of Object.entries(golden)){
 for(let n=2685;n<=2689;n++)assert.equal(all.results({view:'card',q:'EB'+n})[0].id,'c5-card-039');
 assert.equal(all.results({view:'card',q:'ZJ1239'}).filter(t=>t.origin).length,2);
 assert.ok(all.resolve('c2-lore-8_5').blob.includes('bj0969《执政官肩甲》、bj0889《攻城塔肩甲》'));
-assert.equal(all.catalog.filter(k=>all.research.pagesFor(k)[0].specific).length,1364);
+const evidenceCounts={};
+for(const k of all.catalog){
+  const {evidence}=all.research.pagesFor(k)[0];
+  evidenceCounts[evidence]=(evidenceCounts[evidence]||0)+1;
+}
+for(const [evidence,codes] of Object.entries({
+  combined:['BB1228'],range:['BB1236'],code:['AS0581','AS0420','DC2575'],name:['BA1026'],
+  group:['AB0080','BB1221','EC3205','EC3206','EC3210'],meta:['AA0003'],
+  background:['AA0025','AI0362','AI0363','AI0370','BB1229','BB1230','AB0100','AB0101','BA0982','BA1022']
+})){
+  for(const q of codes)assert.equal(all.results({view:'card',q})[0].evidence,evidence,q);
+}
+for(const q of ['三大黑色幽默','迷宫快刀','古代蒸汽动力']){
+  const [topic]=safe.results({view:'card',q});
+  const article=safe.results({view:'all',q}).find(d=>d.id===topic.id);
+  assert.equal(topic.anchor,article.anchor,q);
+  assert.equal(lib.matchSource(article,[q]),'专题别名');
+  assert.ok(surface(safe,article,q).includes('<mark>'+q+'</mark>'),q);
+  assert.ok(!surface(safe,article).includes('匹配专题：'));
+}
+const artHits=safe.results({view:'card',q:'推石上山'}).filter(d=>d.slots?.length);
+assert.ok(artHits.some(t=>t.topic==='c1-card-038'));
+assert.ok(!artHits.some(t=>t.topic==='c1-card-007'));
+for(const t of artHits)assert.ok(surface(safe,t.source,'推石上山').includes('<mark>推石上山</mark>'));
+for(const [q,id] of Object.entries({
+  AJ0220:'c1-card-004',AJ0224:'c1-lore-8_7',AB0078:'c1-card-035',AB0116:'c1-bio-002',
+  BA0992:'c2-bio-035',BA0995:'c2-bio-044',CA1581:'c3-bio-022',
+  EA2737:'c5-bio-048',EA2739:'c5-bio-048',EB2699:'c5-card-039'
+})){
+  const [t]=all.results({view:'card',q});
+  assert.equal(t.id,id,q);
+  assert.ok(t.specific&&all.research.pagesFor(t.origin).length>1,q+' retain original association');
+}
 for(const q of ['大英博物馆','希罗','博物馆']){
   const matches=all.results({view:'catalog',q});
   assert.ok(matches.length);
@@ -300,4 +380,4 @@ assert.ok(surface(all,all.resolve('c5-lore-7_1')).includes('《2001 太空漫游
 assert.equal(all.art.length,raw.manifest.totals.lorePlatesUsed);
 assert.equal(all.catalog.filter(d=>d.images.length).length,raw.manifest.totals.catalogWithImg);
 assert.equal(additions.length,raw.manifest.totals.referencePlates);
-console.log('Verified: 164 aliases; 196 studies / 1105 unified paragraphs; 0 duplicate proto/adapt sections; 1432 card routes (1364 specific); source captions, anchors and record migration.');
+console.log('Verified: 164 aliases; 196 studies / 1109 unified paragraphs; 0 duplicate proto/adapt sections; 1432 card routes; source captions, anchors and record migration.',evidenceCounts);

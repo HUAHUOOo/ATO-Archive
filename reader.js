@@ -5,8 +5,17 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
   const mark=t=>highlight(t,terms);
   const type=window.ArchiveTypography(prefs,esc,highlight);
   const notes=[], contents=[],pictures=new Set();
-  let recordKey;
+  let recordKey,evidence,originNumber;
   const text=t=>type.prose(t,terms,notes);
+  // A heading-based locator survives paragraph insertions. Keep the numbered
+  // DOM ID too, as a fallback for repeated headings and editorial rewrites.
+  function place(section,line){
+    const key=section.replace(/^b\d+-/,'');
+    const label=line.match(/^【([^】]{2,120})】/)?.[1]||line.replace(/\s/g,'').slice(0,50);
+    let n=0;
+    for(const ch of label)n=(Math.imul(31,n)+ch.codePointAt(0))>>>0;
+    return key+'-'+n.toString(36);
+  }
   function section(label,html,cls='',key='',depth=0,children=[]){
     if(!html)return '';
     const id=key||'part-'+(contents.length+1);
@@ -28,31 +37,10 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
     return `<details class="plates" ${figs.includes('<mark>')?'open':''}><summary>${label} · ${images.length} 张</summary><div>${figs}</div></details>`;
   }
   function narrative(d,prefix=''){
-    const sections=[];
+    const {sections,slots,nested}=window.archivePassages(d,prefix);
     const profile=db.research.ref(d);
     const topics=db.research.byPage.get(profile)||[];
-    const nested=d.blocks.length>1;
     const outer=prefix?1:0;
-    const asList=v=>Array.isArray(v)?v:(v?[v]:[]);
-    d.blocks.forEach((b,n)=>{
-      const add=(key,title,ls,style='',prose=false)=>{
-        if(!ls?.length)return;
-        const id=prefix+'b'+n+'-'+key;
-        sections.push({id,title,ls,style,prose,n,key,b});
-      };
-      const cardSecs=(b.sections||[]).map((s,i)=>({s,i,role:s.role||['visual','proto','adapt'][i%3]}));
-      add('body',nested?b.titleCn:'剧情纪事',b.bodyParas,'',true);
-      add('quote',b.quoteHeader||'原文摘录',b.quoteParas,'quoted');
-      cardSecs.filter(x=>x.role==='visual').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'',true));
-      add('proto','历史与神话原型',asList(b.prototype),'proto');
-      cardSecs.filter(x=>x.role==='proto').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'proto',false));
-      add('adapt','游戏中的改写',asList(b.adaptation),'adapt');
-      cardSecs.filter(x=>x.role==='adapt').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'adapt',false));
-      add('meta','档案与出处',[...(b.meta||[]),...[b.citations,b.sourceLabel,b.chapter].filter(Boolean)],'meta');
-    });
-    const slots=sections.filter(s=>s.key!=='meta').flatMap(s=>s.ls.map((t,j)=>({
-      id:s.id+'-p'+j,text:t,block:s.n,key:s.key,priority:s.style==='proto'?3:1
-    })));
     const plan=type.plan(slots,d.images,profile);
     const html=sections.map(s=>{
       const children=[];
@@ -74,10 +62,18 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
           const sub=title&&(s.key==='body'||s.key==='card0');
           if(sub)children.push({id,label:title,depth:depth+1});
           const name=title?`<strong class="lead">${mark(title)}</strong>`:'';
+          // An old merged title may no longer occur verbatim in the prose.
+          // Only expose the alias when it explains a current search result.
+          const alias=topic&&title!==topic.title&&terms.some(q=>
+            topic.title.toLowerCase().includes(q)&&!t.toLowerCase().includes(q))
+            ?`<div class="aliases">匹配专题：${mark(topic.title)}</div>`:'';
+          const implied=originNumber&&evidence?.anchor===id&&!t.toLowerCase().includes(originNumber)
+            &&['combined','range','group'].includes(evidence.evidence);
+          const number=implied?`<div class="aliases">${db.research.describe(evidence)} · ${mark(originNumber.toUpperCase())}</div>`:'';
           const raw=lead?t.slice(lead[0].length):t;
           const imgs=(plan.get(id)||[]).map(p=>p.im).filter(i=>!pictures.has(i.src));
           const figs=imgs.slice(0,1).map(media).join('')+strip(imgs.slice(1),'同主题图像');
-          return `<div id="${id}" data-pos ${sub?'data-toc':''}>${name}<p>${s.prose?text(raw):mark(raw)}</p></div>${figs}`;
+          return `<div id="${id}" data-pos data-place="${place(s.id,t)}" ${sub?'data-toc':''}>${name}${alias}${number}<p>${s.prose?text(raw):mark(raw)}</p></div>${figs}`;
         }).join('');
       }
       return section(s.title,body,s.style,s.id,depth,children);
@@ -117,7 +113,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
       const code=lib.matchedCode(d,terms);
       const group=mark(k.group);
       return `<p class="caption">${group}</p>${code?'<p>本组包含 '+mark(code)+'</p>':''}<p>${mark(k.note)}</p>
-        ${target?section(target.specific?'主考据':'关联背景',refs([target]),'main-ref','primary'):''}
+        ${target?section(target.specific?'主考据':db.research.describe(target),refs([target]),'main-ref','primary'):''}
         ${d.images.map(media).join('')}${section('另见',refs(others),'','others')}`;
     }
     return narrative(d);
@@ -128,14 +124,16 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
 
   return function renderReader(d){
     recordKey=db.research.ref(d);
-    const body=content(d);
     const related=d.blocks?db.related(d):[];
     const cards=d.blocks?db.research.cardsFor(d):[];
     const origin=cards.find(k=>k.id===route.from);
-    const evidence=origin&&db.research.pagesFor(origin,terms).find(r=>db.research.ref(r)===db.research.ref(d));
-    const originCode=origin&&lib.matchedCode(origin,terms);
-    const originHits=evidence&&terms.length?[...new Set(origin.lines.filter(l=>terms.some(t=>l.toLowerCase().includes(t))))]:[];
-    const originBar=evidence?`<div class="source-card${evidence.specific?'':' background'}">${openLink(origin,mark(origin.code)+(originCode?'（含 '+mark(originCode)+'）':'')+' · '+mark(origin.title)+' '+ico('right',14))}<span>${evidence.specific?'关联卡牌':'背景关联 · 未找到单卡专段'}</span>
+    const sourceTerms=[...lib.termList(route.q),...terms];
+    evidence=origin&&db.research.pagesFor(origin,sourceTerms).find(r=>db.research.ref(r)===db.research.ref(d));
+    originNumber=origin&&sourceTerms.find(q=>origin.numbers.has(q));
+    const originCode=origin&&lib.matchedCode(origin,sourceTerms);
+    const body=content(d);
+    const originHits=evidence&&terms.length?[...new Set([origin.en,...origin.lines].filter(l=>l&&terms.some(t=>l.toLowerCase().includes(t))))]:[];
+    const originBar=evidence?`<div class="source-card${evidence.specific?'':' background'}">${openLink(origin,mark(origin.code)+(originCode?'（含 '+mark(originCode)+'）':'')+' · '+mark(origin.title)+' '+ico('right',14))}<span>${db.research.describe(evidence)}${evidence.specific?'':' · 未找到单卡专段'}</span>
       ${originHits.length?'<small>'+originHits.map(mark).join(' · ')+'</small>':''}</div>`:'';
     const group=cards.length>8?`<details class="card-links"><summary>查看 ${cards.length} 条名录</summary>${refs(cards,true)}</details>`:refs(cards,true);
     const bottom=section('相关卡牌',group,'','cards')+section('延伸阅读',refs(related),'','related');
@@ -143,6 +141,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
     const neighbour=(doc,dir)=>doc?openLink(doc,`<span>${dir}</span>${esc(doc.title)}`,'neighbour'):'<div></div>';
     const arrows=prev||next?`<div class="adjacent">${neighbour(prev,'← 上一篇')}${neighbour(next,'下一篇 →')}</div>`:'';
     const chapterCount=contents.filter(x=>x.chapter).length;
+    const complete=(!d.parts&&prefs.read.includes(recordKey))||(chapterCount>0&&contents.every(s=>!s.chapter||s.done));
     const meter=chapterCount?`<small class="section-count">已读 ${contents.filter(s=>s.done).length} / ${chapterCount} 节</small>`:'';
     const toc=contents.map(s=>`<button class="depth-${s.depth}" data-jump="${s.id}" title="${esc(s.label)}">${s.done?ico('check',13):''}${esc(s.label)}</button>`).join('');
     const margin=notes.length?`<h4>注记与出处 · ${notes.length}</h4>${notes.map(n=>`<button data-note="${n.idx}"><sup>${n.idx}</sup>${esc(n.text)}</button>`).join('')}`:'';
@@ -177,7 +176,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
       <h1>${mark(d.title)}</h1>${d.en?`<div class="subtitle">${mark(d.en)}</div>`:''}
       ${originBar}${body}${bottom}${arrows}
       <div class="article-end"><button class="plain" data-act="back">${ico('left',15)} 返回</button>
-        <button class="primary" data-act="read">${ico('check',16)} ${prefs.read.includes(db.research.ref(d))?'已读 · 撤销':'标为已读'}</button></div>
+        <button class="primary" data-act="read">${ico('check',16)} ${complete?'已读 · 撤销':'标为已读'}</button></div>
       </article>
       <aside class="margin">${plates?`<h4>相关馆藏</h4>${plates}`:''}${margin}</aside></div>`;
   };

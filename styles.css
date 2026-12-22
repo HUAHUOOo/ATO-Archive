@@ -154,7 +154,7 @@ dialog.drawer{inset:0 auto 0 0;max-height:none;margin:0;border-radius:0;--side:2
 .options>div,.options>label{border-bottom:1px solid var(--line);padding:11px 0;justify-content:space-between}
 .options b{font:18px Georgia;color:var(--gold);min-width:26px}
 .danger{color:var(--red);margin-top:18px}
-.actions{justify-content:flex-end;margin-top:22px}
+.actions{justify-content:flex-end;flex-wrap:wrap;margin-top:22px}
 #link{width:100%;padding:8px}
 #message:not(:empty){position:fixed;bottom:30px;left:50%;transform:translateX(-50%);padding:10px 20px;background:#122736;color:#fff7dd;border-radius:5px;z-index:15;pointer-events:none;box-shadow:0 2px 18px #0003}
 

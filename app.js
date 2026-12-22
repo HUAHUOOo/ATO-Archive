@@ -16,21 +16,48 @@
   function normalize(x={}){
     const cycles=volumes.filter(c=>Array.isArray(x.cycles)&&x.cycles.includes(c));
     return {cycles:cycles.length?cycles:[1],full:x.full===true,dark:x.dark===true,
+      updatedAt:Number.isSafeInteger(x.updatedAt)?x.updatedAt:0,
       size:[16,17,18,20,22].includes(x.size)?x.size:18,sans:!!x.sans,focus:!!x.focus,cleanReading:x.cleanReading!==false,
       ...records.migrate(x)};
   }
-  let prefs=normalize(),storageOK=true;
+  let prefs=normalize(),storageOK=true,lastSaved='',syncing=false,lastPosition='';
+  function backup(label,raw){
+    if(!raw)return true;
+    try{localStorage.setItem(key+'.before-'+label,raw);return true}
+    catch{return false}
+  }
   try {
     const raw=localStorage.getItem(key);
     if(raw){
-      prefs=normalize(JSON.parse(raw));
-      if(!localStorage.getItem(key+'.before-2.1'))localStorage.setItem(key+'.before-2.1',raw);
+      const previous=JSON.parse(raw);
+      prefs=normalize(previous);
+      if(!previous.revision&&!localStorage.getItem(key+'.before-2.3'))storageOK=backup('2.3',raw);
+      lastSaved=raw;
     }
   }catch{storageOK=false}
-  function save(){
-    try{localStorage.setItem(key,JSON.stringify(prefs))}catch{storageOK=false}
+  // Rebase a single operation on the latest stored document, not this tab's
+  // last copy. In particular an un-star is a removal, never a union of sets.
+  function save(edit,backupLabel=''){
+    if(syncing)return false;
+    let current=prefs;
+    if(storageOK)try{
+      const raw=localStorage.getItem(key);
+      if(raw&&raw!==lastSaved)current=normalize(JSON.parse(raw));
+    }catch{storageOK=false}
+    if(backupLabel&&(!storageOK||!backup(backupLabel,JSON.stringify(current))))return false;
+    edit(current);
+    current.updatedAt=Math.max(Date.now(),(current.updatedAt||0)+1);
+    prefs=current;
+    // Never replace broken or unbacked-up data when opening a page.
+    if(storageOK)try{
+      const raw=JSON.stringify(current);
+      localStorage.setItem(key,raw);
+      lastSaved=raw;
+    }catch{storageOK=false}
+    return true;
   }
-  let db=lib.build(prefs),route,active=null,marks=[],hit=-1,slides=[],slide=0,pending,searchTimer,docSearchTimer,toastTimer,offsetTimer;
+  let db,route,active=null,marks=[],hit=-1,slides=[],slide=0,pending,searchTimer,docSearchTimer,toastTimer,offsetTimer;
+  let loadVersion=0,retryLoad;
   const nav=[['home','首页','home'],['all','全部档案','book'],['people','人物志','person'],['lore','世界与器物','lore'],['catalog','卡牌','cards'],['anthology','原文考据','quote'],['art','艺术图录','art'],['appendix','附录','appendix']];
   const personal=[['saved','我的收藏','save'],['recent','最近阅读','clock']];
   const views=Object.fromEntries([...nav,...personal,['card','卡牌考据']].map(([k,t])=>[k,t]));
@@ -50,6 +77,7 @@
       q:(u.get('q')||'').slice(0,100),find:(u.get('find')||'').slice(0,100),entry:u.get('entry')||'',stage:u.get('stage')||'',
       cycle:db.cycles.includes(cycle)?cycle:0,kind:u.get('k')||'',mode:u.get('layout')==='grid'?'grid':'',illustrated:u.get('img')==='1',
       anchor:/^[a-z0-9-]{1,80}$/.test(u.get('at')||'')?u.get('at'):'',from:(u.get('from')||'').slice(0,180),
+      revision:Number(u.get('rev'))||0,place:/^[a-z0-9-]{1,64}$/.test(u.get('place')||'')?u.get('place'):'',
       limit:Math.max(36,Math.min(5000,Number(u.get('n'))||36))
     });
     if(r.view==='all'&&!r.q&&['item','appendix','art'].includes(r.kind))r.kind='';
@@ -67,15 +95,27 @@
     if(r.entry)p.set('entry',r.entry);
     if(r.stage)p.set('stage',r.stage);
     if(r.entry&&r.find)p.set('find',r.find);
-    if(r.entry&&r.anchor)p.set('at',r.anchor);
+    if(r.entry&&r.anchor){
+      p.set('at',r.anchor);
+      p.set('rev',records.revision);
+      if(r.place)p.set('place',r.place);
+    }
     if(r.entry&&r.from)p.set('from',r.from);
     return '#'+(p.toString()||'home');
   }
   const readingEdge=()=>($('.reader-head')?.getBoundingClientRect().bottom||0)+32;
+  function nodeAt(id,place){
+    if(place){
+      const nodes=all('.article [data-place]').filter(el=>el.dataset.place===place);
+      if(nodes.length===1)return nodes[0];
+    }
+    const el=id&&document.getElementById(id);
+    return el&&el.closest('.article')?el:null;
+  }
   function position(){
     const edge=readingEdge();
     const el=all('.article [data-pos],.article [data-toc]').filter(p=>p.getBoundingClientRect().top<=edge+1).at(-1);
-    return el&&{anchor:el.id,delta:edge-el.getBoundingClientRect().top};
+    return el&&{anchor:el.id,delta:edge-el.getBoundingClientRect().top,place:el.dataset.place};
   }
   // The controls, type size and inline notes can change paragraph heights.
   function reflow(){
@@ -90,10 +130,17 @@
   }
   function remember(){
     if(!active||route.find)return;
-    const id=ref(active),pos=position();
-    if(pos)prefs.positions[id]=pos;
-    else delete prefs.positions[id];
-    prefs.offsets[id]=scrollY;save();
+    const id=ref(active),pos=position(),y=scrollY;
+    // A stale tab closing without moving must not rewind the other tab.
+    const local=JSON.stringify([id,pos,y]);
+    if(local===lastPosition)return;
+    lastPosition=local;
+    if(prefs.offsets[id]===y&&JSON.stringify(prefs.positions[id])===JSON.stringify(pos))return;
+    save(x=>{
+      if(pos)x.positions[id]=pos;
+      else delete x.positions[id];
+      x.offsets[id]=y;
+    });
   }
   function visit(next,replace=false,y){
     clearTimeout(searchTimer);clearTimeout(docSearchTimer);clearTimeout(offsetTimer);
@@ -108,15 +155,28 @@
     if(!d)return '';
     const anchor=d.anchor||'',from=d.origin?.id||d.from||(active?.kind==='item'&&d.blocks?active.id:'');
     const find=d.number||(active?(cls==='neighbour'?route.find:''):route.q);
-    return `<a class="${cls}" data-ref="${esc(ref(d))}" data-at="${esc(anchor)}" data-from="${esc(from)}" href="${esc(hash({...route,entry:d.id,stage:d.stage||'',anchor,find,from}))}">${label}</a>`;
+    return `<a class="${cls}" data-ref="${esc(ref(d))}" data-at="${esc(anchor)}" data-from="${esc(from)}" href="${esc(hash({...route,entry:d.id,stage:d.stage||'',anchor,find,from,place:''}))}">${label}</a>`;
   }
   function starButton(d,long=false){
     const on=prefs.saved.includes(ref(d));
     return `<button type="button" data-star="${esc(ref(d))}" class="star ${long?'':'icon'}" aria-label="${on?'取消收藏':'收藏'}" aria-pressed="${on}">${ico('save',17)}${long?'<span>'+(on?'已收藏':'收藏')+'</span>':''}</button>`;
   }
+  function preview(i,width){
+    const thumb=i.src.replace(/^assets\/img\//,'assets/thumbs/'+width+'/').replace(/\.(?:jpe?g|png)$/i,'.webp');
+    return `src="${esc(thumb)}" data-original="${esc(i.src)}" decoding="async"`;
+  }
+  // Missing thumbnails must not break an older offline copy of the archive.
+  main.addEventListener('error',ev=>{
+    const img=ev.target;
+    if(img.tagName!=='IMG'||!img.dataset.original)return;
+    const src=img.dataset.original;
+    delete img.dataset.original;
+    img.src=src;
+  },true);
   function imageButton(i,cls='large-plate'){
+    const src=cls==='small-plate'?preview(i,240):`src="${esc(i.src)}"`;
     return `<button type="button" class="picture ${cls}" data-zoom="${esc(i.src)}" aria-label="放大：${esc(i.caption)}">
-      <img loading="lazy" src="${esc(i.src)}" alt="${esc(i.caption)}">${cls==='small-plate'?'<span>'+esc(i.caption)+'</span>':ico('expand',16)}</button>`;
+      <img loading="lazy" ${src} alt="${esc(i.caption)}">${cls==='small-plate'?'<span>'+esc(i.caption)+'</span>':ico('expand',16)}</button>`;
   }
   function rail(){
     const links=items=>items.map(([v,label,i])=>
@@ -152,13 +212,13 @@
     return `<div class="row-title"><h2>${name}</h2><small>${sub}</small><button data-view="${view}" data-c="${cycle}" class="more">查看全部 ${ico('arrow',16)}</button></div>`;
   }
   function label(d){
-    return [d.parts?'连读':d.cycle?'卷 '+R[d.cycle]:'全卷',names[d.kind],d.kind==='item'||d.origin?d.code:'',prefs.read.includes(ref(d))?'已读':''].filter(Boolean).join(' · ');
+    return [d.parts?'连读':d.cycle?'卷 '+R[d.cycle]:'全卷',names[d.kind],d.kind==='item'||d.origin?d.code:'',records.completed(prefs,d)?'已读':''].filter(Boolean).join(' · ');
   }
   const heading=d=>d.title.split(/[（(]/)[0].trim()||d.title;
   function tile(d,i,short=false){
-    const img=i?`<img loading="lazy" src="${esc(i.src)}" alt="${esc(i.caption)}" class="cover-${esc(i.id)}">`:ico('book',48);
+    const img=i?`<img loading="lazy" ${preview(i,480)} alt="${esc(i.caption)}" class="cover-${esc(i.id)}">`:ico('book',48);
     const title=short?heading(d):d.title;
-    const small=d.kind==='art'?d.raw.museum:short?(d.en||label(d)):d.source?'收录于 · '+d.source.title:label(d);
+    const small=d.kind==='art'?d.raw.museum:short?(d.en||label(d)):d.source?db.research.describe(d)+' · '+d.source.title:label(d);
     return `<article class="tile">${openLink(d,`<div class="frame">${img}</div><h3>${esc(title)}</h3><p>${esc(small)}</p>`,'tile-open')}${starButton(d)}</article>`;
   }
 
@@ -206,8 +266,8 @@
   function resultRow(d,terms,picture=d.images[0]){
     const snip=[lib.matchedCode(d,terms),lib.snippet(d,terms)].filter(Boolean).join(' · ');
     const hit=lib.matchSource(d,terms);
-    const extra=d.source&&d.source.title!==d.title?`<span class="included">${d.specific===false?'关联背景':'收录于'} · ${highlight(d.source.title,terms)}</span>`:'';
-    const info=`<div class="thumb">${picture?`<img loading="lazy" src="${esc(picture.src)}" alt="">`:ico('book',30)}</div>
+    const extra=d.source&&d.source.title!==d.title?`<span class="included">${db.research.describe(d)} · ${highlight(d.source.title,terms)}</span>`:'';
+    const info=`<div class="thumb">${picture?`<img loading="lazy" ${preview(picture,240)} alt="">`:ico('book',30)}</div>
       <div class="result-text"><small>${highlight(label(d),terms)}${hit?'　/　'+hit:''}</small>
       <h3>${highlight(d.title,terms)}</h3>${extra}<p>${highlight(snip,terms)}</p></div>`;
     return `<article class="result">${openLink(d,info,'row-link')}${starButton(d)}</article>`;
@@ -219,10 +279,15 @@
   }
   function catalog(rows,terms){
     const m=v=>highlight(v,terms);
-    const study=d=>({...db.research.pagesFor(d,terms)[0],from:d.id});
+    const study=d=>{
+      const target=db.research.pagesFor(d,terms)[0];
+      if(!target)return '';
+      const label=({group:'牌组',background:'背景',meta:'出处'})[target.evidence]||'考据';
+      return openLink({...target,from:d.id},label+' '+ico('right',13),'direct-study');
+    };
     return `<div class="catalog"><div class="table-head"><span>故事集</span><span>编号</span><span>卡牌名称</span><span>考据与备注</span></div>
       ${rows.map(d=>`<div class="card-row">${openLink(d,`<span>${R[d.cycle]}</span><b>${m(d.code)} ${m(lib.matchedCode(d,terms))}</b>
-        <span>${m(d.title)}<small>${m(d.en)}</small></span><span>${m(d.raw.note)}${terms.length?'<small>命中 · '+lib.matchSource(d,terms)+'</small>':''}</span>`,'card-cell')}${openLink(study(d),'考据 '+ico('right',13),'direct-study')}${starButton(d)}</div>`).join('')}</div>`;
+        <span>${m(d.title)}<small>${m(d.en)}</small></span><span>${m(d.raw.note)}${terms.length?'<small>命中 · '+lib.matchSource(d,terms)+'</small>':''}</span>`,'card-cell')}${study(d)}${starButton(d)}</div>`).join('')}</div>`;
   }
   function currentResults(){
     const {view,cycle,q}=route;
@@ -283,6 +348,7 @@
 
   function render(y){
     route=parse();
+    if(y==null)lastPosition='';
     // 旧的密码附录链接返回目录，保留故事集筛选。
     if(['appendix-10','appendix-15'].includes(route.entry)){
       route=page('appendix',{cycle:route.cycle});
@@ -290,11 +356,15 @@
       history.replaceState({...history.state,y},'',hash(route));
     }
     active=route.entry?db.resolve(route.entry,route.stage):null;
-    if(active&&(active.id!==route.entry||active.stage&&active.stage!==route.stage)){
-      route.anchor=route.anchor||records.oldAnchor(route.entry,db);
+    let alternative;
+    if(active){
+      const {target,alternative:prior}=records.locate(ref(active),route.anchor,route.revision);
+      if(target!==prior)alternative=prior;
+      const changed=target!==route.anchor||active.id!==route.entry||active.stage&&active.stage!==route.stage;
+      route.anchor=target||records.oldAnchor(route.entry,db);
       route.entry=active.id;
       if(active.stage)route.stage=active.stage;
-      history.replaceState(history.state,'',hash(route));
+      if(changed)history.replaceState(history.state,'',hash(route));
     }
     chrome();
     main.className=route.entry?'paper':'container';
@@ -306,28 +376,31 @@
     }else if(active){
       const id=ref(active);
       main.innerHTML=window.archiveReader({lib,db,prefs,esc,highlight,ico,openLink,imageButton,starButton,route,neighbours})(active);
-      prefs.recent=[id,...prefs.recent.filter(x=>x!==id)].slice(0,100);save();
+      if(prefs.recent[0]!==id)save(x=>{x.recent=[id,...x.recent.filter(item=>item!==id)].slice(0,100)});
     }else{
       main.innerHTML=(route.view==='home'?home():listing())+
         '<footer>永世侵入：奥德赛　/　考据档案馆 <button data-act="options">资料与图像来源</button></footer>';
     }
-    const anchor=active&&route.anchor&&(
-      route.anchor==='cards'&&$('.source-card.background')||document.getElementById(route.anchor));
-    const target=anchor&&anchor.closest('.article')?anchor:null;
+    if(alternative&&nodeAt(alternative)){
+      const el=nodeAt(route.anchor);
+      if(el)el.insertAdjacentHTML('afterbegin',`<button class="more legacy-jump" data-jump="${esc(alternative)}">旧版链接？转到 2.1 对应段落</button>`);
+    }
+    const target=active&&route.anchor&&(
+      route.anchor==='cards'&&$('.source-card.background')||nodeAt(route.anchor,route.place));
     collectMarks(false);
     if(y!=null)window.scrollTo(0,y);
     else if(target){
       const mark=marks.findIndex(m=>target.contains(m)||(target.tagName==='DT'&&target.nextElementSibling?.contains(m)));
       if(mark>=0){hit=mark-1;moveHit(1)}
-      else if(route.find&&marks.length&&!route.from)moveHit(1);
+      else if(route.find&&marks.length&&!fromCardNumber())moveHit(1);
       else jumpTo(target);
     }else if(marks.length)moveHit(1);
     else{
       const key=active&&!route.find?ref(active):'';
       const pos=prefs.positions[key];
       const id=pos?.legacy?records.oldAnchor(pos.legacy,db):pos?.anchor;
-      const node=id&&document.getElementById(id);
-      if(node&&node.closest('.article')){
+      const node=nodeAt(id,pos?.place);
+      if(node){
         jumpTo(node,pos.legacy?0:pos.delta,false);
       }else window.scrollTo(0,prefs.offsets[key]||0);
     }
@@ -335,6 +408,10 @@
   }
   function expandAncestors(el){
     for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+  }
+  function fromCardNumber(){
+    const origin=db.byId.get(route.from);
+    return origin&&lib.termList(route.find).some(t=>origin.numbers?.has(t)||origin.code?.toLowerCase()===t);
   }
   function jumpTo(el,delta=0,flash=true){
     expandAncestors(el);
@@ -421,11 +498,71 @@
     $('#panel [data-act=apply]').disabled=!pending.full&&!pending.cycles.length;
   }
 
+  // A volume change is transactional: don't save the new unlocks until all
+  // packs have arrived and the new index is ready. A later choice wins.
+  const packs=window.archiveVolumes;
+  function loadingPage(html){
+    clearTimeout(searchTimer);clearTimeout(docSearchTimer);clearTimeout(offsetTimer);
+    db=null;active=null;
+    $('#rail').inert=$('#bar').inert=true;
+    $('#rail').replaceChildren();
+    main.className='container';
+    main.innerHTML=html;
+    document.title='永世侵入考据档案馆';
+  }
+  async function openVolumes(choice,mode){
+    const local=mode==='apply',version=++loadVersion;
+    const target={full:choice.full,cycles:[...choice.cycles]};
+    const status=html=>local?show(html,'volume-load'):loadingPage(html);
+    retryLoad=null;
+    let nextDb;
+    try{
+      if(!packs.ready(target)){
+        status('<div class="loading" role="status">正在加载已开启的故事集…</div>');
+        await packs.load(target);
+        if(version!==loadVersion||(local&&!panel.open))return;
+      }
+      nextDb=lib.build(target);
+    }catch(error){
+      if(version!==loadVersion||(local&&!panel.open))return;
+      retryLoad=()=>openVolumes(target,mode);
+      status(`<div class="empty" role="alert"><h2>故事集加载失败</h2>
+        <p>${esc(error.message)}</p><p>请检查网络或本地文件是否完整。阅读记录已保留。</p>
+        <button class="primary" data-act="retry-load">重新加载</button>
+        ${local?'<button class="plain" data-act="close">返回原进度</button>':''}</div>`);
+      return;
+    }
+    $('#rail').inert=$('#bar').inert=false;
+    db=nextDb;
+    if(local){
+      save(x=>Object.assign(x,target));
+      const next={...route,cycle:0,kind:'',limit:36};
+      if(active&&!db.resolve(active.id,route.stage))Object.assign(next,{entry:'',stage:'',find:'',anchor:'',from:'',place:''});
+      visit(next,true);
+    }else if(mode==='sync'){
+      syncing=true;
+      try{render()}finally{syncing=false}
+    }else startReading();
+  }
+  panel.addEventListener('close',()=>{
+    if(!panel.open&&panel.classList.contains('volume-load')){
+      loadVersion++;retryLoad=null;panel.className='';
+      panel.replaceChildren();
+    }
+  });
+
+  function backupActions(){
+    try{
+      return [['import','导入前'],['2.3','升级前']].map(([keySuffix,label])=>
+        localStorage.getItem(key+'.before-'+keySuffix)
+          ?`<button class="plain" data-backup="${keySuffix}">导出${label}备份</button>`:'').join('');
+    }catch{return ''}
+  }
   function options(reading=false){
     const sizes=[16,17,18,20,22].map(s=>`<option ${prefs.size===s?'selected':''}>${s}</option>`).join('');
     const summary=db.cycles.map(c=>{
-      const docs=db.candidates(c),done=docs.filter(d=>prefs.read.includes(ref(d))).length;
-      const partial=docs.filter(d=>!prefs.read.includes(ref(d))&&prefs.chapters[ref(d)]?.length).length;
+      const docs=db.candidates(c),done=docs.filter(d=>records.completed(prefs,d)).length;
+      const partial=docs.filter(d=>prefs.chapters[ref(d)]?.length&&!records.completed(prefs,d)).length;
       return `<div><span>卷 ${R[c]} · ${volume(c)}</span><small>${done} / ${docs.length} 篇${partial?' · 在读 '+partial:''}</small></div>`;
     }).join('');
     show(`<h2>阅读设置</h2><div class="options">
@@ -436,16 +573,25 @@
       <label>深渊暗色<input type="checkbox" data-opt="dark" ${prefs.dark?'checked':''}></label></div>
       ${reading?'':`<h3>分卷阅读进度</h3><div class="options counts">${summary}</div><p>按独立文章和人物分卷统计。点章节标题旁的勾可记录本节。</p>
         <h3>本机阅读记录</h3><p>${storageOK?'收藏、已读和位置保存在此浏览器。':'浏览器无法保存本机数据，请在离开前导出。'}导入会合并记录，不会改变防剧透进度。</p>
-        <div class="actions"><button class="plain" data-act="export">导出记录</button><button class="plain" data-act="import">导入记录</button></div>
+        <div class="actions"><button class="plain" data-act="export">导出记录</button><button class="plain" data-act="import">导入记录</button>${backupActions()}</div>
         <h3>关于档案</h3><p>沿用原考据档案馆的五卷词条和配图。原型分析属于编者考据，图片为参考作品，并非游戏卡面。打开图录可查看馆藏、许可及原始链接。</p>`}
       <div class="actions"><button data-act="close" class="primary">完成</button></div>`);
   }
-  function exportRecords(){
-    remember();
-    const {saved,recent,read,offsets,positions,chapters}=prefs;
+  function exportRecords(label=''){
+    if(!label)remember();
+    let snapshot=prefs;
+    if(label){
+      try{
+        const raw=localStorage.getItem(key+'.before-'+label);
+        if(!raw)throw Error();
+        snapshot=normalize(JSON.parse(raw));
+      }catch{toast('无法读取备份，当前记录未改动。');return}
+    }
+    const {saved,recent,read,offsets,positions,chapters,revision,updatedAt}=snapshot;
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:'ato-records-2',saved,recent,read,offsets,positions,chapters})],{type:'application/json'}));
-    a.download='ATO-阅读记录.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:'ato-records-2',revision,updatedAt,saved,recent,read,offsets,positions,chapters})],{type:'application/json'}));
+    a.download=label?'ATO-阅读记录-'+(label==='import'?'导入前':'升级前')+'.json':'ATO-阅读记录.json';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   }
   $('#import').onchange=async ev=>{
     const file=ev.target.files[0];if(!file)return;
@@ -454,12 +600,16 @@
       const data=JSON.parse(await file.text());
       if(data.schema!=='ato-records-2'||!Array.isArray(data.saved))throw Error();
       const x=normalize(data);
-      for(const [r,list] of Object.entries(x.chapters))x.chapters[r]=[...list,...(prefs.chapters[r]||[])];
-      prefs=normalize({...prefs,saved:[...prefs.saved,...x.saved],recent:[...prefs.recent,...x.recent],
-        chapters:{...prefs.chapters,...x.chapters},read:[...prefs.read,...x.read],offsets:{...x.offsets,...prefs.offsets},positions:{...x.positions,...prefs.positions}});
-      save();panel.close();render(scrollY);toast('已合并阅读记录');
+      const merged=save(local=>{
+        for(const [r,list] of Object.entries(x.chapters))local.chapters[r]=[...new Set([...(local.chapters[r]||[]),...list])];
+        for(const field of ['saved','recent','read'])local[field]=[...new Set([...local[field],...x[field]])];
+        local.recent=local.recent.slice(0,100);
+        for(const field of ['offsets','positions'])local[field]={...x[field],...local[field]};
+      },'import');
+      if(!merged){panel.close();toast('无法备份当前记录，已取消导入。请先导出记录。');return}
+      panel.close();render(scrollY);toast(storageOK?'已合并阅读记录':'仅本页可用，请导出记录');
     }catch{panel.close();toast('请选用此版本导出的阅读记录文件')}
-    ev.target.value='';
+    finally{ev.target.value=''}
   };
   function fullImage(delta){
     if(!slides.length)return;
@@ -506,24 +656,21 @@
       case 'close':panel.close();break;
       case 'close-image':viewer.close();break;
       case 'menu':show(rail(),'drawer');break;
-      case 'theme':prefs.dark=!prefs.dark;theme();save();break;
+      case 'theme':save(x=>{x.dark=!x.dark});theme();break;
       case 'options':options();break;
       case 'type':options(true);break;
       case 'apply':{
         if(!pending.full&&!pending.cycles.length)return;
-        prefs.cycles=pending.cycles.length?pending.cycles:prefs.cycles;
-        prefs.full=pending.full;save();db=lib.build(prefs);
-        const next={...route,cycle:0,kind:'',limit:36};
-        if(active&&!db.resolve(active.id,route.stage)){next.entry='';next.stage='';next.find='';next.anchor='';next.from=''}
-        visit(next,true);break;
+        openVolumes({cycles:pending.cycles.length?pending.cycles:prefs.cycles,full:pending.full},'apply');break;
       }
+      case 'retry-load':retryLoad?.();break;
       case 'back':
         if(history.state?.depth>0)history.back();
         else visit({...route,entry:'',stage:'',find:'',q:'',anchor:'',from:''},true);
         break;
-      case 'focus':prefs.focus=!prefs.focus;save();reflow();break;
+      case 'focus':save(x=>{x.focus=!x.focus});reflow();break;
       case 'global':visit(page('all',{q:route.q}));break;
-      case 'read':prefs.read=flip(prefs.read,ref(active));delete prefs.chapters[ref(active)];save();render(scrollY);break;
+      case 'read':save(x=>records.setRead(x,active));render(scrollY);break;
       case 'toc':show('<h2>本页目录</h2><div class="mini-toc">'+$('.toc').innerHTML+'</div>');break;
       case 'more':visit({...route,limit:route.limit+36},true,scrollY);break;
       case 'layout':visit({...route,mode:route.mode?'':'grid'},true,scrollY);break;
@@ -531,7 +678,8 @@
       case 'export':exportRecords();break;
       case 'import':$('#import').click();break;
       case 'copy':{
-        const link=location.href.split('#')[0]+hash(page('home',{entry:active.id,stage:route.stage,anchor:position()?.anchor||route.anchor}));
+        const pos=position();
+        const link=location.href.split('#')[0]+hash(page('home',{entry:active.id,stage:route.stage,anchor:pos?.anchor||route.anchor,place:pos?.place}));
         try{await navigator.clipboard.writeText(link);toast('已复制链接，不含剧透设置')}
         catch{show(`<h2>复制词条链接</h2><input id="link" readonly value="${esc(link)}">`);$('#link').select()}
         break;
@@ -559,23 +707,19 @@
       const target=fromRef(d.ref);if(!target)return;
       const adjacent=!!el.closest('.adjacent');
       const find=new URLSearchParams(el.hash.slice(1)).get('find')||'';
-      visit({...route,entry:target.id,stage:target.stage||'',find,anchor:d.at||'',from:d.from||''},adjacent);
+      visit({...route,entry:target.id,stage:target.stage||'',find,anchor:d.at||'',from:d.from||'',place:''},adjacent);
     }else if(d.volume){
       const c=+d.volume;
       if(db.cycles.includes(c))visit(page('home',{cycle:c}),true);
       else chooseProgress(c);
     }else if(d.upto){pending={cycles:volumes.filter(c=>c<=+d.upto),full:false};syncPending()}
     else if(d.stage)visit({...route,stage:d.stage,anchor:'',from:''},true);
+    else if(d.backup)exportRecords(d.backup);
     else if(d.chapter){
-      const key=ref(active),ids=all('.article [data-chapter]').map(x=>x.dataset.chapter);
-      const completed=prefs.read.includes(key);
-      const list=flip(completed?ids:prefs.chapters[key]||[],d.chapter);
-      prefs.chapters[key]=list;
-      if(ids.every(id=>list.includes(id))!==completed)prefs.read=flip(prefs.read,key);
-      save();reflow();
+      save(x=>records.setRead(x,active,d.chapter));reflow();
     }
     else if(d.star){
-      prefs.saved=flip(prefs.saved,d.star);save();
+      save(x=>{x.saved=flip(x.saved,d.star)});
       if(route.view==='saved'&&!active)render(scrollY);
       else{
         for(const star of all('[data-star]'))if(star.dataset.star===d.star)star.outerHTML=starButton(fromRef(d.star),!star.classList.contains('icon'));
@@ -583,7 +727,11 @@
       toast((prefs.saved.includes(d.star)?'已收藏':'已取消收藏')+(storageOK?'':' · 当前浏览器仅临时保存'));
     }else if(d.jump){
       panel.close();const target=document.getElementById(d.jump);
-      if(target){jumpTo(target);route={...route,anchor:d.jump};history.replaceState({...history.state,y:scrollY},'',hash(route))}
+      if(target){
+        if(el.classList.contains('legacy-jump'))el.remove();
+        jumpTo(target);route={...route,anchor:d.jump,place:target.dataset.place};
+        history.replaceState({...history.state,y:scrollY},'',hash(route));
+      }
     }
     else if(d.fn)revealNote(el);
     else if(d.note){
@@ -606,8 +754,8 @@
     else if(el.id==='full'){pending.full=el.checked;syncPending()}
     else if(el.hasAttribute('data-unlock')){pending.cycles=volumes.filter(c=>all('[data-unlock]').some(x=>x.checked&&+x.value===c));syncPending()}
     else if(el.id==='size'||el.dataset.opt){
-      if(el.id==='size')prefs.size=+el.value;else prefs[el.dataset.opt]=el.checked;
-      save();reflow();
+      save(x=>{if(el.id==='size')x.size=+el.value;else x[el.dataset.opt]=el.checked});
+      reflow();
     }
   });
 
@@ -642,6 +790,7 @@
     docSearchTimer=setTimeout(()=>runDocSearch(false),180);
   });
   document.addEventListener('keydown',ev=>{
+    if(!db)return;
     if(viewer.open){if(ev.key==='ArrowRight')fullImage(1);else if(ev.key==='ArrowLeft')fullImage(-1);return}
     if(panel.open||ev.isComposing)return;
     const docSearch=$('#doc-q');
@@ -665,7 +814,46 @@
     if(!e.touches.length&&Math.abs(dx)>60)fullImage(dx<0?1:-1);
   };
   history.scrollRestoration='manual';
+  // Storage events can arrive after newer writes. Read the current value and
+  // never echo a remote render back into storage, or replace this tab's scroll.
+  window.addEventListener('storage',ev=>{
+    if(ev.key!==key||!storageOK)return;
+    try{
+      const raw=localStorage.getItem(key);
+      if(!raw||raw===lastSaved)return;
+      const before=prefs,next=normalize(JSON.parse(raw));
+      lastSaved=raw;
+      prefs=next;
+      const changed=fields=>fields.some(f=>JSON.stringify(before[f])!==JSON.stringify(next[f]));
+      const progress=changed(['full','cycles']);
+      if(progress){
+        if(viewer.open)viewer.close();
+        if(panel.open){panel.className='';panel.close()}
+        openVolumes(next,'sync');
+        return;
+      }
+      if(!db||(!changed(['saved','read','chapters','size','sans','focus','cleanReading','dark'])
+         &&(active||!['recent','home'].includes(route.view)||!changed(['recent']))))return;
+      syncing=true;
+      const field=document.activeElement;
+      const editing=field===search||field.id==='doc-q';
+      const value=editing&&field.value,caret=editing&&field.selectionStart;
+      const opened=all('.article details').map(el=>el.open);
+      const old=active&&position(),id=active&&ref(active);
+      render(scrollY);
+      if(active&&ref(active)===id){
+        all('.article details').forEach((el,i)=>{if(opened[i])el.open=true});
+        const node=old&&nodeAt(old.anchor,old.place);
+        if(node)jumpTo(node,old.delta,false);
+      }
+      if(editing){
+        const input=document.getElementById(field.id);
+        if(input){input.value=value;input.focus({preventScroll:true});input.setSelectionRange(caret,caret)}
+      }
+    }catch{storageOK=false}finally{syncing=false}
+  });
   window.addEventListener('popstate',ev=>{
+    if(!db)return;
     clearTimeout(searchTimer);clearTimeout(docSearchTimer);clearTimeout(offsetTimer);
     remember();viewer.close();panel.close();render(ev.state?.y);
   });
@@ -679,14 +867,17 @@
   },{passive:true});
   window.addEventListener('pagehide',remember);
   history.replaceState({depth:history.state?.depth||0,y:history.state?.y},'');
-  // A cached pixel offset may refer to a different font or viewport on reload.
-  const initial=parse();
-  const resume=initial.entry&&!initial.find&&db.resolve(initial.entry,initial.stage);
-  if(resume&&history.state?.y!=null&&prefs.positions[ref(resume)]){
-    const pos=prefs.positions[ref(resume)];
-    const id=pos.legacy?records.oldAnchor(pos.legacy,db):pos.anchor;
-    render(history.state.y);
-    const node=id&&document.getElementById(id);
-    if(node?.closest('.article'))jumpTo(node,pos.delta||0,false);
-  }else render(history.state?.y);
+  function startReading(){
+    // A cached pixel offset may refer to a different font or viewport on reload.
+    const initial=parse();
+    const resume=initial.entry&&!initial.find&&db.resolve(initial.entry,initial.stage);
+    if(resume&&history.state?.y!=null&&prefs.positions[ref(resume)]){
+      const pos=prefs.positions[ref(resume)];
+      const id=pos.legacy?records.oldAnchor(pos.legacy,db):pos.anchor;
+      render(history.state.y);
+      const node=nodeAt(id,pos.place);
+      if(node)jumpTo(node,pos.delta||0,false);
+    }else render(history.state?.y);
+  }
+  openVolumes(prefs,'startup');
 })();

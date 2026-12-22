@@ -1,11 +1,44 @@
+// Keep image ownership, paragraph keys and display order identical in the
+// merged-topic index and in the reader, including multi-block profiles.
+window.archivePassages = function(d,prefix=''){
+  const sections=[];
+  const nested=d.blocks.length>1;
+  const asList=v=>Array.isArray(v)?v:(v?[v]:[]);
+  d.blocks.forEach((b,n)=>{
+    const add=(key,title,ls,style='',prose=false)=>{
+      if(!ls?.length)return;
+      const id=prefix+'b'+n+'-'+key;
+      sections.push({id,title,ls,style,prose,n,key,b});
+    };
+    const cardSecs=(b.sections||[]).map((s,i)=>({s,i,role:s.role||['visual','proto','adapt'][i%3]}));
+    add('body',nested?b.titleCn:'剧情纪事',b.bodyParas,'',true);
+    add('quote',b.quoteHeader||'原文摘录',b.quoteParas,'quoted');
+    cardSecs.filter(x=>x.role==='visual').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'',true));
+    add('proto','历史与神话原型',asList(b.prototype),'proto');
+    cardSecs.filter(x=>x.role==='proto').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'proto',false));
+    add('adapt','游戏中的改写',asList(b.adaptation),'adapt');
+    cardSecs.filter(x=>x.role==='adapt').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'adapt',false));
+    add('meta','档案与出处',[...(b.meta||[]),...[b.citations,b.sourceLabel,b.chapter].filter(Boolean)],'meta');
+  });
+  const slots=sections.filter(s=>s.key!=='meta').flatMap(s=>s.ls.map((t,j)=>({
+    id:s.id+'-p'+j,text:t,block:s.n,key:s.key,priority:s.style==='proto'?3:1
+  })));
+  return {sections,slots,nested};
+};
+
 // All lookups are scoped to the current visible collection. Nothing here unlocks a cycle.
 window.archiveResearch = function({normal,series,catalog,resolve,index,matches,termsForCode}) {
   const primary={
     AA0018:'c1-card-018',AJ0259:'c1-lore-8_5',AJ0273:'c1-card-013',AJ0274:'c1-card-013',AA0038:'c1-lore-7_5',
     AJ0175:'c1-card-002',AJ0258:'c1-lore-8_5',AJ0279:'c1-lore-8_5',AQ0627:'c1-bio-060',AQ0387:'cross-olympians',
+    AJ0220:'c1-card-004',AJ0224:'c1-lore-8_7',AB0078:'c1-card-035',AB0116:'c1-bio-002',
+    BA0992:'c2-bio-035',BA0995:'c2-bio-044',CA1581:'c3-bio-022',
     BA1044:'c2-lore-9_6',BA0999:'c2-bio-064',BA1002:'c2-bio-065',BJ0847:'c2-card-004',BJ0859:'c2-card-004',
     BJ0945:'cross-sisyphus',BJ0961:'c2-lore-8_6',BJ0962:'c2-lore-8_6',BJ0970:'cross-sisyphus',BQ0702:'cross-olympians',
-    CJ1423:'c3-card-004',CT1329:'c3-card-021',CA1589:'c3-card-016',
+    CJ1423:'c3-card-004',CT1329:'c3-card-021',CA1589:'c3-card-016',CJ1494:'c3-lore-8_7',CA1578:'c3-lore-8_3',
+    DA2185:'c4-lore-8_5',DB2117:'c4-card-029',EA2740:'c5-bio-049',EB2674:'c5-lore-7_1',
+    EA2737:'c5-bio-048',EA2739:'c5-bio-048',EB2699:'c5-card-039',
+    EE2664:'c5-card-036',EE2665:'c5-card-036',EE2666:'c5-card-036',
     DJ2370:'c4-lore-8_5',DA2175:'c4-bio-047',DA2178:'c4-bio-048',DA2181:'c4-bio-049',
     DJ2249:'c4-lore-8_5',DJ2269:'c4-lore-8_4',DJ2324:'c4-lore-8_4',DJ2359:'c4-lore-8_6',DJ2363:'c4-lore-8_6',
     DJ2367:'c4-lore-8_5',DJ2369:'c4-lore-7_2',DJ2382:'c4-lore-8_6',ZJ2570:'c4-lore-8_8',ZJ2996:'c4-lore-8_8',
@@ -17,6 +50,7 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
   const also={
     AA0017:'c1-card-018',AA0018:'c1-card-003',AA0038:'c1-anth-032',AC0072:'c1-bio-006',AC0074:'c1-lore-8_4',AD0123:'c1-lore-8_4',AA0037:'cross-pandora',
     BC1204:'c2-lore-8_3',BJ0903:'c2-lore-8_1',BB1248:'c2-card-033',BB1249:'c2-card-033',BA1044:'c2-bio-036',
+    CA1570:'c3-lore-8_7',
     CJ1494:'c3-lore-8_7',CR1750:'c3-lore-7_1',CS1772:'c3-card-016',CJ1496:'c3-lore-7_1',
     CJ1527:'c3-lore-8_5',CJ1528:'c3-lore-8_5',CJ1529:'c3-lore-8_5',CJ1531:'c3-lore-8_5',CJ1535:'c3-lore-8_5',
     CJ1542:'c3-lore-8_7',CP1321:'cross-pandora c3-anth-008',CP1324:'cross-pandora',CP1323:'c3-anth-022',CG1277:'c3-bio-013',
@@ -25,84 +59,116 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     DJ2382:'c4-lore-8_7',DA2207:'c4-bio-044b',DA2206:'c4-lore-7_1',DC2104:'c4-bio-016',DC2105:'c4-lore-7_3 c4-anth-024',
     DM2045:'c4-bio-037',DM2561:'c4-bio-037',DM2565:'c4-bio-037',DC2102:'cross-pandora',DC2103:'c4-lore-7_1',DC2107:'c4-bio-049',
     EJ9901:'c5-anth-034',EJ9897:'c5-anth-035',EJ2992:'cross-typhon',EJ2993:'cross-typhon',EU3144:'cross-titanx-medea',
-    EQ2635:'cross-olympians',EQ2637:'cross-olympians',EC3204:'c5-lore-9_3',EJ2391:'c5-bio-044',EJ2884:'c5-card-002',EB2699:'c5-card-039'
+    EQ2635:'cross-olympians',EQ2637:'cross-olympians',EC3204:'c5-lore-9_3',EJ2391:'c5-bio-044',EJ2884:'c5-card-002'
   };
-  const toCards=new Map(),toPages=new Map(),byPage=new Map(),topics=[],starts=new Map(),slotsByDoc=new Map();
+  const toCards=new Map(),toPages=new Map(),byPage=new Map(),topics=[],slotsByDoc=new Map();
   const ref=d=>d.id+(d.stage?'@'+d.stage:'');
   const visible=id=>series.has(id);
-  const asList=v=>Array.isArray(v)?v:(v?[v]:[]);
+  const normalized=s=>s.normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+  // Tokenize once per paragraph. A range endpoint is NOT a standalone code.
+  // Prefixes carry through a slash list, never across separate tokens.
+  function mentions(text){
+    const out=[];
+    for(const [token] of text.matchAll(/(?<![a-z0-9])[a-z]{2}\d{4}(?:\s*[-–—]\s*(?:[a-z]{2})?\d{4})?(?:\s*[/／]\s*(?:[a-z]{2})?\d{4}(?:\s*[-–—]\s*(?:[a-z]{2})?\d{4})?)*(?!\d)/gi)){
+      let prefix='';
+      for(const part of token.toUpperCase().replace(/\s/g,'').split(/[/／]/)){
+        const [,start,first,end,last]=part.match(/^([A-Z]{2})?(\d{4})(?:[-–—]([A-Z]{2})?(\d{4}))?$/);
+        prefix=start||prefix;
+        if((end&&end!==prefix)||(last&&last<first))continue;
+        out.push({from:prefix+first,to:prefix+(last||first),width:last?+last-Number(first)+1:1,short:!start});
+      }
+    }
+    return out;
+  }
   function paragraphs(d){
     if(!slotsByDoc.has(d)){
       const out=[];
-      d.blocks.forEach((b,i)=>{
-        const add=(part,lines,boost=0)=>lines?.forEach((text,j)=>out.push({text,anchor:'b'+i+'-'+part+'-p'+j,boost}));
-        b.sections?.forEach((s,n)=>add('card'+n,s.paras,n===0?9:6));
-        add('body',b.bodyParas,3);add('quote',b.quoteParas);
-        if(b.prototype)add('proto',asList(b.prototype));
-        if(b.adaptation)add('adapt',asList(b.adaptation));
-        add('meta',b.meta?.map(m=>m.join(' ')),-15);
-      });
+      for(const s of window.archivePassages(d).sections){
+        const meta=s.key==='meta';
+        const boost=meta?-15:s.key==='card0'?9:s.key.startsWith('card')?6:s.key==='body'?3:0;
+        const lines=meta?(s.b.meta||[]).map(m=>m.join(' ')):s.ls;
+        lines.forEach((text,j)=>out.push({text,anchor:s.id+'-p'+j,boost,meta,
+          compact:normalized(text),codes:mentions(text)}));
+      }
       slotsByDoc.set(d,out);
     }
     return slotsByDoc.get(d);
   }
-  const cardTopics=window.archiveCardTopics;
+  const cardTopics=window.archiveCardTopics,plans=new Map();
+  const {plan}=window.ArchiveTypography();
   for(const d of normal)if(d.kind==='card'){
     const row={...d,topic:d.id,source:d,title:d.title,anchor:'b0-card0-p0',slots:[]};
     topics.push(row);byPage.set(ref(d),[row]);
   }
-  // The order and lengths come from the original sections; never maintain a second copy of the prose.
-  for(const [old,[title,...spec]] of Object.entries(cardTopics)){
+  // Each topic owns explicit passages, not every line of the parent article.
+  for(const [old,[title,anchors]] of Object.entries(cardTopics)){
     const d=resolve(old);
     if(!d)continue;
     const key=ref(d);
-    let slots;
-    if(Array.isArray(spec[0])){
-      const byAnchor=new Map(paragraphs(d).map(p=>[p.anchor,p.text]));
-      slots=spec[0].filter(a=>byAnchor.has(a)).map(a=>({text:byAnchor.get(a),anchor:a}));
-    }else{
-      const start=starts.get(key)||[0,0,0],ss=d.blocks[0].sections||[];
-      slots=ss.flatMap((s,i)=>(s.paras||[]).slice(start[i],start[i]+spec[i])
-        .map((text,j)=>({text,anchor:'b0-card'+i+'-p'+(start[i]+j)})));
-      starts.set(key,start.map((n,i)=>n+spec[i]));
-    }
+    if(!plans.has(key))plans.set(key,plan(window.archivePassages(d).slots,d.images,key));
+    const byAnchor=new Map(paragraphs(d).map(p=>[p.anchor,p.text]));
+    const slots=anchors.filter(a=>byAnchor.has(a)).map(a=>({text:byAnchor.get(a),anchor:a}));
+    const images=slots.flatMap(s=>(plans.get(key).get(s.anchor)||[]).map(x=>x.im));
     const row=index({id:d.id,stage:d.stage,kind:'card',cycle:d.cycle,title,source:d,topic:old,
-      images:[],anchor:slots[0]?.anchor,slots},slots.map(s=>s.text));
-    row.images=d.images;
+      images,anchor:slots[0]?.anchor,slots},slots.map(s=>s.text));
     if(!byPage.has(key))byPage.set(key,[]);
     byPage.get(key).push(row);topics.push(row);
   }
   topics.sort((a,b)=>a.topic.localeCompare(b.topic));
+  // In descending order: an explicit card in the text, slash shorthand,
+  // a named card or a small set, then bibliographical evidence. A deck-wide
+  // span is context, not a claim that a particular card has its own passage.
   function locate(d,k,number=''){
-    let best=0,anchor='';
     const codes=(number?[number]:[...k.numbers]).map(x=>x.toUpperCase());
-    const name=k.title.split(/[（(]/)[0].trim();
+    const name=normalized(k.title).split('(')[0].trim();
+    const faces=name.split('/').filter(Boolean);
+    const background={anchor:'cards',specific:false,evidence:'background'};
+    // The catalog calls this wreckage; the only cited text calls it a fleet.
+    if(d.id==='c2-lore-9_6'&&k.numbers.has('bb1229'))return background;
+    let best=0,match=background;
     for(const s of paragraphs(d)){
-      const named=!number&&name.length>1&&s.text.includes(name);
-      const exact=codes.length?codes.some(c=>s.text.includes(c)):s.text.includes(k.code);
-      let range=false;
-      if(!exact&&codes.length&&/[–—-]/.test(s.text)){
-        for(const m of s.text.matchAll(/([A-Z]{2})(\d{4})\s*[–—-]\s*(?:\1)?(\d{4})/g)){
-          if(codes.some(c=>c.startsWith(m[1])&&c.slice(2)>=m[2]&&c.slice(2)<=m[3])){range=true;break}
-        }
+      let type='',score=0;
+      for(const {from,to,width,short} of s.codes){
+        if(!codes.some(c=>c>=from&&c<=to))continue;
+        const rank=width===1?(short?400:500):width<=5?320-width*6:50;
+        if(rank>score){score=rank;type=width>5?'group':width>1?'range':short?'combined':'code'}
       }
-      const score=(exact?68:range?27:0)+(named?41:0)+s.boost;
-      if((named||exact||range)&&score>best){anchor=s.anchor;best=score}
+      if(!codes.length&&s.text.includes(k.code)){type='code';score=500}
+      const titled=!number&&name.length>1&&s.compact.includes('《'+name+'》');
+      // Six identical map-tile titles refer to the set, not to any one tile.
+      const named=!number&&name!=='地图板块'&&(titled||name.length>2&&faces.every(t=>s.compact.includes(t)));
+      const rule=!number&&name.match(/^规则[一二三四五]:(.+)/);
+      const qualified=rule&&s.compact.includes(rule[1]);
+      if(named||qualified){
+        // Avoid promoting a generic word embedded in another card title.
+        if((!type||type==='group')&&(titled||qualified||name.length>=4||!s.codes.length)){
+          type='name';score=300;
+        }
+        if(type)score+=titled?30:20;
+      }
+      if(!type)continue;
+      if(s.meta){score-=260;type='meta'}
+      score+=s.boost;
+      if(score>best){
+        best=score;
+        match={anchor:s.anchor,specific:type!=='group'&&type!=='meta',evidence:type};
+      }
     }
-    return anchor;
+    return match;
   }
+  const singleStudy={as0420:'c1-card-004'};
   for(const k of catalog){
     const orig=k.raw.relatedEntryId;
     const local=id=>id&&(id.startsWith('cross-')||id.startsWith('c'+k.cycle+'-'));
     const first=local(primary[k.code])?primary[k.code]:orig;
     const keep=!/^(EB268[5-9]|BA1044)$/.test(k.code);
     const ids=new Set([first,...(keep?[orig]:[]),...(also[k.code]||'').split(' ').filter(local)]);
+    for(const n of k.numbers)if(singleStudy[n])ids.add(singleStudy[n]);
     const links=[];
     for(const id of ids){
       const d=resolve(id,visible(id)?String(k.cycle):'');
       if(!d||d.cycle!==k.cycle)continue;
-      const anchor=locate(d,k);
-      const row={...d,anchor:anchor||'cards',specific:!!anchor};
+      const row={...d,...locate(d,k)};
       links.push(row);
       const key=ref(d);
       if(!toCards.has(key))toCards.set(key,[]);
@@ -115,10 +181,9 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     if(k.numbers.size<2)return pages;
     const number=terms.find(t=>k.numbers.has(t));
     if(!number)return pages;
-    return pages.map(d=>{
-      const anchor=locate(resolve(d.id,d.stage),k,number);
-      return anchor?{...d,anchor,specific:true,number}:d;
-    });
+    const results=pages.map(d=>({...d,...locate(resolve(d.id,d.stage),k,number),number}));
+    if(singleStudy[number])results.sort((a,b)=>Number(b.id===singleStudy[number])-Number(a.id===singleStudy[number]));
+    return results;
   }
   const cardsFor=d=>{
     if(!d.parts&&d.stage!=='master')return toCards.get(ref(d))||[];
@@ -132,10 +197,26 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     const topic=choices.find(t=>t.slots.some(s=>s.anchor===d.anchor))||
       choices.find(t=>[...item.numbers].some(c=>t.blob.includes(c)))||(choices.length===1?choices[0]:null);
     const matching=termsForCode(item,terms);
-    return {...d,kind:'card',source:d,topic:topic?.topic||item.id,anchor:d.anchor,
+    // A note or caption can belong only to the originating catalog record.
+    // Its excerpt is shown at the top of the article, outside the study.
+    const sourceOnly=terms.some(q=>!d.blob.includes(q)&&!item.numbers.has(q)
+      &&![item.title,item.en,item.code].some(t=>t?.toLowerCase().includes(q)));
+    return {...d,kind:'card',source:d,topic:topic?.topic||item.id,anchor:sourceOnly?'':d.anchor,
       code:matching||item.code,title:item.title,en:item.en,numbers:item.numbers,
-      images:item.images.length?item.images:d.images,lines:[topic?.title||d.title,item.raw.note],
+      images:item.images.length?item.images:d.images,lines:[topic?.title||d.title,...item.lines],
       origin:item,blob:item.blob};
+  }
+  function bestPassage(d,terms){
+    // Use the first passage with the highest overlap, not just the first
+    // occurrence of any word. A title-only result should open at its heading.
+    let anchor='',best=0;
+    const slots=d.slots?.length?d.slots:paragraphs(d.source||d);
+    for(const s of slots){
+      const line=s.text.toLowerCase();
+      const score=terms.filter(q=>line.includes(q)).length;
+      if(score>best){anchor=s.anchor;best=score}
+    }
+    return anchor;
   }
   function search(terms,cycle){
     const local=d=>!cycle||d.cycle===cycle;
@@ -148,10 +229,14 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     }
     for(const t of topics){
       if(!local(t)||seen.has(t.topic)||!matches(t,terms))continue;
-      const slot=t.slots.find(s=>terms.some(q=>s.text.toLowerCase().includes(q)));
-      rows.push({...t,anchor:slot?.anchor||''});
+      let anchor=bestPassage(t,terms);
+      if(!anchor&&t.slots.length&&terms.some(q=>t.title.toLowerCase().includes(q)))anchor=t.anchor;
+      rows.push({...t,anchor});
     }
     return rows;
   }
-  return {topics,byPage,pagesFor,cardsFor,search,ref,byTopic:existing};
+  const labels={code:'卡号直达',combined:'组合编号',range:'编号区间',name:'卡名关联',
+    meta:'档案与出处',group:'牌组概述',background:'背景关联'};
+  const describe=d=>labels[d.evidence]||'收录于';
+  return {topics,byPage,pagesFor,cardsFor,search,ref,bestPassage,describe,byTopic:existing};
 };

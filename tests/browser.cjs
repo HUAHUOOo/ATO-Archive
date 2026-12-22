@@ -17,7 +17,7 @@ async function run(){
     const prefs=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),storage);
     const go=async hash=>{
       await p.goto(url+'#'+hash);
-      await p.waitForFunction(()=>!document.querySelector('.loading'));
+      await p.waitForFunction(()=>!document.querySelector('#main .loading, #panel[open] .loading'));
       await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     };
     const fits=async label=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label);
@@ -50,6 +50,7 @@ async function run(){
     await click('#progress');
     await loc('#full').check();
     await click('[data-act=apply]');
+    await loc('#panel').waitFor({state:'hidden'});
     await go('entry=cross-argo-advisors&stage=2');
     assert.equal(await loc('.article-end [data-act=read]').innerText(),'标为已读');
     for(const id of [10,15]){
@@ -108,6 +109,7 @@ async function run(){
     await loc('#full').uncheck();
     await click('#panel [data-upto="1"]');
     await click('#panel [data-act=apply]');
+    await loc('#panel').waitFor({state:'hidden'});
     await go('v=saved');
     assert.equal(await loc('[data-ref="cross-argo-advisors@2"]').count(),0);
     assert.ok((await prefs()).saved.includes('cross-argo-advisors@2'));
