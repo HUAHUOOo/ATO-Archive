@@ -1,4 +1,9 @@
 .in-reader{--side:0px;background:var(--panel)}
+.study-sources{margin-block:1.2em .2em;overflow-wrap:anywhere}
+.study-sources ul{margin:.5em 0 0;padding-inline-start:1.25em}
+.study-sources li{margin-block:.4em}
+.study-sources a{color:inherit;text-decoration:underline;text-underline-offset:.2em}
+.study-sources a:hover{color:var(--accent)}
 html:has(body.in-reader){scroll-padding:calc(var(--header) + 72px) 0 30px}
 html:has(body.focused){scroll-padding:72px 0 30px}
 .in-reader #rail{display:none}

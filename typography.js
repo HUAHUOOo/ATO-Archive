@@ -57,6 +57,8 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     while ((m = bareRe.exec(seg)) !== null) {
       let chunk = seg.slice(last, m.index);
       const tok = m[0];
+      // A location after 在/于 is part of the sentence, not a detachable note.
+      if (/(?<![不早晚近])[在于]\s*$/.test(chunk) && /^(?:\d{4,5}|[A-Z]{2}\d{4})/.test(tok)) continue;
       if (/^(?:1[5-9]|20)\d\d/.test(tok)&&!/(?:段落|主线|枢纽|见|转至|跳转|尾声|余波)\s*$/.test(chunk))continue;
       if (tok.length>36||/[「“《【]/.test(tok)||/不论胜负|若无/.test(tok))continue;
       if (/^(?:(?:命运|意志|绝望|力量|防御|速度|等级)\s*\d+\+|(?:未标|已标|标注|矩阵码)\s*[A-Z]{1,2}\d{1,2})$/.test(tok)) {

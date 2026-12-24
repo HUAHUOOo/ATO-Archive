@@ -11,13 +11,14 @@ window.archivePassages = function(d,prefix=''){
       sections.push({id,title,ls,style,prose,n,key,b});
     };
     const cardSecs=(b.sections||[]).map((s,i)=>({s,i,role:s.role||['visual','proto','adapt'][i%3]}));
-    add('body',nested?b.titleCn:'剧情纪事',b.bodyParas,'',true);
+    add('body',nested?b.titleCn:b.readingTitle||'剧情纪事',b.bodyParas,'',true);
     add('quote',b.quoteHeader||'原文摘录',b.quoteParas,'quoted');
     cardSecs.filter(x=>x.role==='visual').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'',true));
     add('proto','历史与神话原型',asList(b.prototype),'proto');
     cardSecs.filter(x=>x.role==='proto').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'proto',false));
     add('adapt','游戏中的改写',asList(b.adaptation),'adapt');
     cardSecs.filter(x=>x.role==='adapt').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'adapt',false));
+    add('study','细读与辨析',b.studyParas,'',true);
     add('meta','档案与出处',[...(b.meta||[]),...[b.citations,b.sourceLabel,b.chapter].filter(Boolean)],'meta');
   });
   const slots=sections.filter(s=>s.key!=='meta').flatMap(s=>s.ls.map((t,j)=>({
@@ -162,7 +163,8 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     const local=id=>id&&(id.startsWith('cross-')||id.startsWith('c'+k.cycle+'-'));
     const first=local(primary[k.code])?primary[k.code]:orig;
     const keep=!/^(EB268[5-9]|BA1044)$/.test(k.code);
-    const ids=new Set([first,...(keep?[orig]:[]),...(also[k.code]||'').split(' ').filter(local)]);
+    const ids=new Set([first,...(keep?[orig]:[]),...(also[k.code]||'').split(' ').filter(local),
+      ...(k.raw.studyRefs||[]).filter(local)]);
     for(const n of k.numbers)if(singleStudy[n])ids.add(singleStudy[n]);
     const links=[];
     for(const id of ids){
@@ -173,6 +175,12 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
       const key=ref(d);
       if(!toCards.has(key))toCards.set(key,[]);
       toCards.get(key).push(k);
+    }
+    // Prefer a documented passage over a deck-wide fallback. Don't displace
+    // a hand-picked, specific anchor or remove its original backlink.
+    if(k.raw.studyRefs?.length&&!links[0]?.specific){
+      const i=links.findIndex(l=>l.specific);
+      if(i>0)links.unshift(...links.splice(i,1));
     }
     toPages.set(k.id,links);
   }

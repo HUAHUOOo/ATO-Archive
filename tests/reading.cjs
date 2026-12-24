@@ -94,17 +94,19 @@ scenario('a malformed local record is not overwritten just by opening and readin
   assert.equal(await p.evaluate(()=>localStorage.getItem('ato.archive.v2')),'{"saved":');
 });
 
-scenario('old chapters covering every current section count as a finished article',async ctx=>{
+scenario('old chapters survive, while the added research section stays unread until selected',async ctx=>{
   const seed=await open(ctx,'home');
   await seed.evaluate(id=>localStorage.setItem('ato.archive.v2',JSON.stringify({
     chapters:{[id]:['b0-body','b0-card0','b0-card1','b0-card2']}
   })),bio);
   await seed.close();
   const p=await open(ctx,article);
-  assert.equal(await p.locator('.section-count').innerText(),'已读 4 / 4 节');
+  assert.equal(await p.locator('.section-count').innerText(),'已读 4 / 5 节');
+  await p.locator('[data-chapter="b0-study"]').click();
+  assert.equal(await p.locator('.section-count').innerText(),'已读 5 / 5 节');
   assert.equal(await p.locator(read).innerText(),'已读 · 撤销');
   await p.locator(read).click();
-  assert.equal(await p.locator('.section-count').innerText(),'已读 0 / 4 节');
+  assert.equal(await p.locator('.section-count').innerText(),'已读 0 / 5 节');
 });
 
 scenario('through: marking I read does not complete II or lose hidden chapters',async ctx=>{

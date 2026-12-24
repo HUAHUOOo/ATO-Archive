@@ -20,5 +20,10 @@ window.__ATO_DB__.profileIndex = [
     {"id":"cross-titanx-medea","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto"],"2":["b0-body","b0-proto"],"3":["b0-body","b0-proto"],"4":["b0-body","b0-proto"],"5":["b0-body","b0-proto","b1-body","b1-proto"]}},
     {"id":"cross-gaia","kind":"cross","cycles":[1,3,4,5],"chapters":{"1":["b0-body","b0-proto"],"3":["b0-body","b0-proto"],"4":["b0-body","b0-proto"],"5":["b0-body","b0-proto","b0-adapt"]}},
     {"id":"cross-ancient-peoples","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto"],"2":["b0-body","b0-proto"],"3":["b0-body","b0-proto"],"4":["b0-body","b0-proto"],"5":["b0-body","b0-proto","b1-body","b1-proto"]}},
-    {"id":"cross-olympians","kind":"cross","cycles":[1,2,3,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-quote","b0-proto","b0-adapt"],"3":["b0-body","b0-proto"],"5":["b0-body","b0-proto"]}}
+    {"id":"cross-olympians","kind":"cross","cycles":[1,2,3,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-quote","b0-proto","b0-adapt"],"3":["b0-body","b0-proto"],"5":["b0-body","b0-proto"]}},
+    {"id":"cross-nubia-routes","kind":"cross","cycles":[1,2,3],"chapters":{"1":["b0-body"],"2":["b0-body"],"3":["b0-body"]}},
+    {"id":"cross-dodona-voice","kind":"cross","cycles":[1,4,5],"chapters":{"1":["b0-body"],"4":["b0-body"],"5":["b0-body"]}},
+    {"id":"cross-terms-of-credit","kind":"cross","cycles":[4,5],"chapters":{"4":["b0-body"],"5":["b0-body"]}},
+    {"id":"cross-hands-below","kind":"cross","cycles":[1,2,3,4],"chapters":{"1":["b0-body"],"2":["b0-body"],"3":["b0-body"],"4":["b0-body"]}},
+    {"id":"cross-absent-dead","kind":"cross","cycles":[1,2,5],"chapters":{"1":["b0-body"],"2":["b0-body"],"5":["b0-body"]}}
   ];

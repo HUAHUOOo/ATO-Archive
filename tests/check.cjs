@@ -11,7 +11,7 @@ const lib=window.makeArchive(raw);
 for(const [,p] of read('index.html').matchAll(/(?:href|src)="([^"#?]+)(?:\?[^"]*)?"/g))assert.ok(fs.existsSync(path.join(base,p)),p);
 const all=lib.build({full:true,cycles:[1]});
 assert.equal(all.catalog.length,1432);
-assert.equal(all.art.length,203);
+assert.equal(all.art.length,270);
 assert.equal(Object.keys(raw.images).length,all.art.length);
 // A volume may own the reason an illustration is relevant, not another
 // copy of its credits, license, URL or image path.
@@ -25,11 +25,11 @@ function checkReferences(value){
   for(const nested of Object.values(value))checkReferences(nested);
 }
 checkReferences(raw.packs);
-assert.equal(all.normal.length,584);
-assert.equal(all.series.size,22);
+assert.equal(all.normal.length,606);
+assert.equal(all.series.size,27);
 assert.equal(all.appendices.length,7);
 assert.equal(raw.manifest.totals.appendices,all.appendices.length);
-assert.equal(all.byId.size,2248);
+assert.equal(all.byId.size,2342);
 assert.deepEqual(all.appendices.map(a=>a.id),[0,3,6,9,13,14,18].map(i=>'appendix-'+i));
 assert.deepEqual(lib.volumes.map(cycle=>all.results({view:'appendix',cycle}).length),[1,1,1,2,2]);
 assert.ok(all.appendices.every(a=>!/(专有名词|专名总表|编号索引|矩阵码索引|（甲）|（乙）)/.test(a.title)));
@@ -102,7 +102,7 @@ assert.equal(safe.resolve('cross-old-priest','2'),undefined);
 assert.equal(safe.results({q:'EJ2391',view:'catalog'}).length,0);
 assert.equal(safe.resolve('c1-bio-001').raw.titleCn,cycles[1][0].titleCn);
 const additions=all.results({view:'art',kind:'references'});
-assert.equal(additions.length,59);
+assert.equal(additions.length,126);
 assert.equal(new Set(all.art.map(a=>decodeURIComponent(a.raw.sourceUrl))).size,all.art.length);
 const hashes=new Set();
 for(const {raw:i} of all.art){
@@ -119,7 +119,11 @@ for(const {raw:i} of all.art){
   assert.ok(buf.length>1000 && [0xffd8,0x8950].includes(buf.readUInt16BE(0)),i.src);
   const hash=require('node:crypto').createHash('sha256').update(buf).digest('hex');
   assert.ok(!hashes.has(hash),i.src);hashes.add(hash);
-  assert.match(decodeURIComponent(i.sourceUrl),/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+  assert.match(decodeURIComponent(i.sourceUrl),/^https:\/\/(?:commons\.wikimedia\.org\/wiki\/File:|www\.metmuseum\.org\/art\/collection\/search\/\d+$)/);
+  if(i.sourceUrl.includes('metmuseum.org/')){
+    assert.equal(i.license,'CC0');
+    assert.match(i.credit,/The Metropolitan Museum of Art/);
+  }
   assert.ok(i.caption&&i.museum&&i.license&&i.refs.length,i.id);
   if(i.reference||i.license.startsWith('CC BY'))assert.ok(i.credit,i.id);
   if(i.license.startsWith('CC'))assert.match(i.licenseUrl,/^https:\/\/creativecommons\.org\//);
@@ -334,8 +338,8 @@ for(const k of all.catalog){
   evidenceCounts[evidence]=(evidenceCounts[evidence]||0)+1;
 }
 for(const [evidence,codes] of Object.entries({
-  combined:['BB1228'],range:['BB1236'],code:['AS0581','AS0420','DC2575'],name:['BA1026'],
-  group:['AB0080','BB1221','EC3205','EC3206','EC3210'],meta:['AA0003'],
+  combined:['BB1228'],range:['BB1236','AB0080'],code:['AS0581','AS0420','DC2575'],name:['BA1026'],
+  group:['BB1221','EC3205','EC3206','EC3210'],meta:['AA0003'],
   background:['AA0025','AI0362','AI0363','AI0370','BB1229','BB1230','AB0100','AB0101','BA0982','BA1022']
 })){
   for(const q of codes)assert.equal(all.results({view:'card',q})[0].evidence,evidence,q);

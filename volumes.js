@@ -20,7 +20,7 @@ window.archiveVolumes=(()=>{
     if(pending.has(key))return pending.get(key);
     const task=new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      script.src=file(key)+'?v=24';
+      script.src=file(key)+'?v=25';
       script.onload=()=>valid(key)?resolve():reject(Error(file(key)));
       script.onerror=()=>reject(Error(file(key)));
       document.head.append(script);

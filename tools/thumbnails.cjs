@@ -8,6 +8,7 @@ const assets = path.resolve(__dirname, '..', 'assets');
 const originals = path.join(assets, 'img');
 const widths = [240, 480];
 const check = process.argv.includes('--check');
+const missingOnly = process.argv.includes('--missing');
 const output = path.join(assets, 'thumbs');
 // An offline copy may include unused originals. Only publish the active registry.
 global.window={};
@@ -33,7 +34,7 @@ async function preview(name) {
   totals.originals += fs.statSync(source).size;
   for (const size of widths) {
     const file = path.join(output, String(size), asWebP(name));
-    if (!check) {
+    if (!check && (!missingOnly || !fs.existsSync(file))) {
       fs.mkdirSync(path.dirname(file), {recursive:true});
       const data = await image.clone().autoOrient().resize({width:size, withoutEnlargement:true})
         .webp({quality:80, effort:5, smartSubsample:true}).toBuffer();

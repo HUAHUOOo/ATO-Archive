@@ -12,7 +12,7 @@ window.archiveRecords = function(lib){
       function add(key,items){if(items?.length)ids.push('b'+i+'-'+key)}
       add('body',b.bodyParas);add('quote',b.quoteParas);
       b.sections?.forEach((s,n)=>add('card'+n,s.paras));
-      add('proto',b.prototype);add('adapt',b.adaptation);
+      add('proto',b.prototype);add('adapt',b.adaptation);add('study',b.studyParas);
       return ids;
     });
   function completed(prefs,d){

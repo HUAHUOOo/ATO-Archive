@@ -25,7 +25,7 @@ async function run(){
     await fits('home');
     await go('v=all&q=AA0001&k=item');
     await click('#erase');
-    assert.equal(await loc('.list-heading h1 small').innerText(),'144');
+    assert.equal(await loc('.list-heading h1 small').innerText(),'152');
     await go('v=catalog&q=希罗');
     await click('.card-cell');
     assert.ok(await loc('figcaption mark').count());

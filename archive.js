@@ -22,7 +22,7 @@ window.makeArchive = function (db) {
   function matchedCode(d,terms){
     return terms.find(t=>isCardNumber(t)&&d.numbers?.has(t)&&!d.code.toLowerCase().includes(t))?.toUpperCase()||'';
   }
-  const names = {bio:'人物与地标',cross:'跨卷人物',lore:'世界与器物',card:'卡牌考据',anthology:'原文考据',item:'卡牌名录',art:'艺术图录',appendix:'附录'};
+  const names = {bio:'人物与地标',cross:'跨卷专题',lore:'世界与器物',card:'卡牌考据',anthology:'原文考据',item:'卡牌名录',art:'艺术图录',appendix:'附录'};
   const romans = ['','I','II','III','IV','V'];
   const volume = c => db.manifest.cycles[c].title.replace(/^.*?：/,'');
   const clean = v => String(v ?? '').trim();
@@ -31,7 +31,7 @@ window.makeArchive = function (db) {
   const termList = q => [...new Set(clean(q).toLowerCase().split(/\s+/).filter(Boolean))].slice(0,12);
   const stages = p => volumes.filter(c=>p.stages[c]);
   function blockLines(b) {
-    return [...(b.bodyParas||[]),...(b.quoteParas||[]),...(b.sections||[]).flatMap(s=>[...s.paras,s.heading]),
+    return [...(b.bodyParas||[]),...(b.quoteParas||[]),...(b.studyParas||[]),...(b.sources||[]).map(s=>s[0]),...(b.sections||[]).flatMap(s=>[...s.paras,s.heading]),
       ...asList(b.prototype),...asList(b.adaptation),b.citations,b.sourceLabel,b.quoteHeader,b.chapter,...(b.meta||[]).map(m=>m.join(' '))].filter(Boolean);
   }
   function index(d,lines) {
@@ -47,10 +47,10 @@ window.makeArchive = function (db) {
     if(has(d.title)||has(d.en))return d.slots?.length?'专题别名':'标题';
     if(d.origin)return matchSource(d.origin,terms);
     const bs=d.parts?.flatMap(p=>p.blocks)||d.blocks||[];
-    if(bs.some(b=>[...b.bodyParas||[],...b.quoteParas||[],...asList(b.prototype),...asList(b.adaptation)].some(has)))return '正文';
+    if(bs.some(b=>[...b.bodyParas||[],...b.studyParas||[],...b.quoteParas||[],...asList(b.prototype),...asList(b.adaptation)].some(has)))return '正文';
     if(bs.some(b=>b.sections?.some(s=>s.paras.some(has)||has(s.heading))))return '卡牌小节';
     if(d.images.some(i=>[i.caption,i.museum,i.context].some(has)))return '图注与馆藏';
-    if(bs.some(b=>[b.citations,b.sourceLabel,b.chapter,...(b.meta||[]).flat()].some(has)))return '档案与出处';
+    if(bs.some(b=>[b.citations,b.sourceLabel,b.chapter,...(b.sources||[]).map(s=>s[0]),...(b.meta||[]).flat()].some(has)))return '档案与出处';
     if(d.topicAliases?.some(a=>has(a.title)))return '专题别名';
     return d.kind==='item'?'卡牌备注':d.kind==='art'?'图像资料':'正文';
   }

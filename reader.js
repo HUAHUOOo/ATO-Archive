@@ -19,7 +19,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
   function section(label,html,cls='',key='',depth=0,children=[]){
     if(!html)return '';
     const id=key||'part-'+(contents.length+1);
-    const chapter=/^(?:v\d-)?b\d+-(?:body|quote|proto|adapt|card\d+)$/.test(id);
+    const chapter=/^(?:v\d-)?b\d+-(?:body|quote|proto|adapt|study|card\d+)$/.test(id);
     const done=chapter&&(prefs.read.includes(recordKey)||!!prefs.chapters?.[recordKey]?.includes(id));
     contents.push({id,label,depth,chapter,done},...children);
     const toggle=chapter?`<button class="read-chapter" data-chapter="${id}" aria-pressed="${done}" title="${done?'撤销本节已读':'标记本节已读'}" aria-label="${esc(label)} · ${done?'撤销本节已读':'标记本节已读'}">${ico('check',14)}</button>`:'';
@@ -28,7 +28,8 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
   function media(i){
     if(pictures.has(i.src))return '';
     pictures.add(i.src);
-    const context=i.context?`<span class="art-context">${mark(i.context)}</span>`:'';
+    const note=i.context||i.contextNote;
+    const context=note?`<span class="art-context">${mark(note)}</span>`:'';
     return `<figure class="plate">${imageButton(i)}<figcaption><strong>${mark(i.caption)}</strong>${mark(i.museum)} ${openLink(db.art.find(d=>d.images[0].src===i.src),'图录与出处')}${context}</figcaption></figure>`;
   }
   function strip(images,label='更多图像'){
@@ -49,6 +50,9 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
       if(s.key==='meta'){
         const info=(s.b.meta||[]).map(([k,v],j)=>`<dt id="${s.id}-p${j}" data-pos>${mark(k)}</dt><dd>${mark(v)}</dd>`).join('');
         body=(info?`<dl>${info}</dl>`:'')+s.ls.filter(x=>typeof x==='string').map(t=>`<p>${mark(t)}</p>`).join('');
+        const sources=(s.b.sources||[]).filter(([,url])=>/^https:\/\//i.test(url));
+        if(sources.length)body+='<div class="study-sources"><strong>原典与外部资料</strong><ul>'+
+          sources.map(([title,url])=>`<li><a href="${esc(url)}" target="_blank" rel="noreferrer">${mark(title)} ↗</a></li>`).join('')+'</ul></div>';
       }else{
         if(s.key==='body'&&d.kind==='cross'){
           const aliases=[s.b.titleCn!==s.title&&s.b.titleCn,s.b.titleEn].filter(t=>t&&t!==d.title&&t!==d.en);
@@ -59,7 +63,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
           const lead=t.match(/^【([^】]{2,120})】/);
           const topic=topics.find(row=>prefix+row.anchor===id&&row.source.kind!=='card');
           const title=lead?.[1]||topic?.title;
-          const sub=title&&(s.key==='body'||s.key==='card0');
+          const sub=title&&(s.key==='body'||s.key==='study'||s.key==='card0');
           if(sub)children.push({id,label:title,depth:depth+1});
           const name=title?`<strong class="lead">${mark(title)}</strong>`:'';
           // An old merged title may no longer occur verbatim in the prose.
@@ -106,7 +110,8 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
     if(d.kind==='art'){
       const a=d.raw;
       const credit=`<h2>${mark(a.category||'馆藏资料')}</h2><p>${mark(a.museum)}</p><p class="art-credit">${window.archiveArtCredit(a,mark)}</p>`;
-      return imageButton(a,'art-full')+credit+sourceLink(a)+section('关联考据与卡牌',refs(a.refs));
+      const note=a.contextNote?`<p class="art-context">${mark(a.contextNote)}</p>`:'';
+      return imageButton(a,'art-full')+note+credit+sourceLink(a)+section('关联考据与卡牌',refs(a.refs));
     }
     if(d.kind==='item'){
       const k=d.raw,[target,...others]=db.research.pagesFor(d,terms);

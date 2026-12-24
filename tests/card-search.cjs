@@ -62,7 +62,8 @@ for(const [cycle,code,ref,at] of [
   [2,'BB1228','c2-card-037','b0-card0-p2'],
   [2,'BB1236','c2-card-037','b0-card0-p1'],
   [1,'AS0581','c1-bio-065','b0-card0-p2'],
-  [1,'AB0080','c1-card-035','b0-card0-p0'],
+  [1,'AB0080','c1-study-01','b0-body-p3'],
+  [2,'BB1221','c2-card-037','b0-card0-p0'],
   [1,'AS0420','c1-card-004','b0-card0-p0'],
   [1,'AI0362','c1-lore-8_3','cards']
 ]){
@@ -70,7 +71,8 @@ for(const [cycle,code,ref,at] of [
     const row=p.locator('.card-row').filter({has:p.locator('.card-cell b mark',{hasText:code})});
     await follow(p,row.locator('.direct-study'),ref,at);
     if(at==='cards')assert.match(await p.locator('.source-card.background').innerText(),/AI0362/);
-    if(code==='AB0080')assert.match(await p.locator('.source-card.background').innerText(),/牌组概述/);
+    if(code==='BB1221')assert.match(await p.locator('.source-card.background').innerText(),/牌组概述/);
+    if(code==='AB0080')assert.match(await p.locator('#'+at).innerText(),/沿岸贸易站/);
     if(code==='AS0581')assert.match(await p.locator('#'+at).innerText(),/黑血藏秘筒/);
     if(at!=='cards')await visibleHit(p,code);
   });
