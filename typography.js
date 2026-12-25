@@ -255,6 +255,89 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
       ["mnemosyne", "谟涅摩叙涅"], ["mnemosyne", "幻忆"], ["goya", "理性的沉睡"], ["goya", "戈雅"],
       ["hammurabi", "汉谟拉比"], ["hammurabi", "法典"], ["behistun", "贝希斯敦"], ["behistun", "大流士"],
       ["croesus", "克罗伊索斯"], ["judgement_of_paris", "金苹果"], ["judgement_of_paris", "帕里斯"],
+      // v2.6 Wave 1: expanded stems for v2.1-v2.5 reference plates & high-miss lore plates
+      ["ouroboros", "衔尾蛇"], ["ouroboros", "螺旋"], ["ouroboros", "循环"], ["ouroboros", "旋涡"], ["ouroboros", "时间线"],
+      ["cerberus", "刻耳柏洛斯"], ["cerberus", "迷仔"], ["cerberus", "迷宝"], ["cerberus", "三头犬"],
+      ["argonauts", "阿尔戈"], ["argonauts", "伊阿宋"], ["argonauts", "阿波罗尼奥斯"],
+      ["trireme", "三列桨"], ["trireme", "战舰"], ["trireme", "战船"], ["trireme", "舰队"],
+      ["marathon", "马拉松"], ["marathon", "米太亚德"],
+      ["parthenon", "帕特农"], ["parthenon", "雅典"], ["parthenon", "卫城"],
+      ["medea", "美狄亚"], ["phaethon", "法厄同"], ["phaethon", "太阳车"], ["phaethon", "坠落"],
+      ["chimera", "奇美拉"], ["chimera", "嵌合体"],
+      ["talos", "塔罗斯"], ["talos", "青铜巨人"], ["talos", "自动机"], ["talos", "雕像机械"],
+      ["boreas", "玻瑞阿斯"], ["boreas", "波瑞阿斯"], ["boreas", "北风"], ["boreas", "波拉"], ["boreas", "北方乐土"],
+      ["pandora", "厄尔庇斯"], ["pandora", "希望"],
+      ["sirens", "海妖"], ["zarathustra", "尼采"], ["cyclops", "波吕斐摩斯"],
+      ["colossus", "罗得"], ["colossus", "巨像"], ["colossus", "赫利俄斯"],
+      ["pergamon", "巨人"], ["pergamon", "神战"], ["pergamon", "堤丰"],
+      ["mentor", "老祭司"], ["mentor", "导师"], ["mentor", "门托耳"],
+      ["hesiod", "赫西俄德"], ["hesiod", "神谱"],
+      ["cycladic", "基克拉泽斯"],
+      ["tower_of_winds", "第五风"], ["tower_of_winds", "八风"], ["tower_of_winds", "波拉"],
+      ["gordian", "戈耳狄俄斯"], ["gordian", "亚历山大"], ["gordian", "米达斯"],
+      ["ziggurat", "塔庙"], ["ziggurat", "乌尔"], ["ziggurat", "高塔"],
+      ["triton", "特里同"], ["triton", "波塞冬"], ["triton", "海神"],
+      ["artemis", "阿尔忒弥斯"], ["heracles", "赫拉克勒斯"],
+      ["asclepius", "阿斯克勒庇俄斯"], ["asclepius", "医神"],
+      ["school_of_athens", "雅典学院"], ["school_of_athens", "柏拉图"], ["school_of_athens", "亚里士多德"], ["school_of_athens", "哲学"],
+      ["laocoon", "拉奥孔"], ["mycenae", "迈锡尼"],
+      ["epidaurus", "剧场"], ["epidaurus", "悲剧"], ["epidaurus", "喜剧"],
+      ["tragedy_masks", "面具"], ["tragedy_masks", "剧场"], ["tragedy_masks", "悲剧"],
+      ["phaistos", "斐斯托斯"], ["phaistos", "费斯托斯"],
+      ["delos", "提洛"], ["delos_chart", "基克拉泽斯"], ["delos_chart", "海域"],
+      ["blake_ancient", "布莱克"], ["blake_ancient", "创世"],
+      ["corpus_hermeticum", "赫尔墨斯"], ["corpus_hermeticum", "特里斯墨吉斯忒斯"], ["corpus_hermeticum", "三重伟大"],
+      ["hanging_gardens", "空中花园"], ["hanging_gardens", "伊赖姆"], ["hanging_gardens", "花园"],
+      ["eleusinian", "厄琉息斯"], ["eleusinian", "盖亚"], ["eleusinian", "德墨忒尔"],
+      ["minotaur_watts", "迷宫"], ["atlas", "泰坦"],
+      ["thermopylae", "列奥尼达"], ["thermopylae", "斯巴达"],
+      ["plato_timaeus", "蒂迈欧"], ["plato_timaeus", "亚特兰蒂斯"],
+      ["odyssey_papyrus", "荷马"], ["odyssey_papyrus", "奥德修斯"],
+      ["knossos_bull_leaping", "克诺索斯"], ["knossos_bull_leaping", "米诺斯"], ["knossos_bull_leaping", "公牛"],
+      ["isis_horus", "托勒密"],
+      ["kamares", "陶瓮"], ["kamares", "陶缸"], ["kamares", "细颈瓶"],
+      ["granary", "库房"], ["granary", "粮仓"], ["granary", "储藏"], ["granary", "储存"],
+      ["chigi", "重装"], ["chigi", "步兵"], ["chigi", "百夫长"],
+      ["armorer", "工匠"], ["armorer", "军工"], ["armorer", "锻造"],
+      ["sparta_taygetus", "水闸"], ["sparta_taygetus", "瀑布"], ["sparta_taygetus", "河谷"],
+      ["omphalos", "内堂"], ["omphalos", "德尔斐"],
+      ["juror", "陪审"], ["juror", "申辩"], ["juror", "答辩"],
+      ["barley", "口粮"], ["barley", "大麦"],
+      ["lydia", "金母鸡"], ["lydia", "金子"], ["lydia", "货币"], ["lydia", "黄金"],
+      ["heron_steam", "引擎"],
+      ["chernobyl", "泄漏"], ["chernobyl", "处理厂"],
+      ["meketre", "挖船"], ["meketre", "船模"], ["meketre", "战船"],
+      ["pompeii", "冰封"], ["pompeii", "活化石"],
+      ["boxer", "拳套"], ["boxer", "拳手"], ["boxer", "拳击"],
+      ["dendra", "登德拉"], ["dendra", "陶缸护甲"],
+      ["triskeles", "三曲"],
+      ["athens_silver", "贸易"], ["athens_silver", "银币"],
+      ["athens_propylaea", "柱门"], ["athens_propylaea", "山门"],
+      // v2.6 Wave 2: 12 P0 reference plates
+      ["akrotiri_flotilla", "新港"], ["akrotiri_flotilla", "航路"], ["akrotiri_flotilla", "船队"], ["akrotiri_flotilla", "靠岸"],
+      ["greek_sage_bust", "老祭司"], ["greek_sage_bust", "门托尔"], ["greek_sage_bust", "涅斯托尔"], ["greek_sage_bust", "长老"], ["greek_sage_bust", "导师"],
+      ["pygmalion", "皮格马利翁"], ["pygmalion", "雕像"],
+      ["persian_djinn", "灯神"], ["persian_djinn", "半灯神"], ["persian_djinn", "镇尼"],
+      ["ajax_great", "大埃阿斯"], ["ajax_great", "刀疤脸"], ["ajax_great", "埃阿斯"],
+      ["erinyes", "厄里倪厄斯"], ["erinyes", "复仇女神"], ["erinyes", "艾尔瑞厄"],
+      ["roman_decimation", "十一抽杀律"], ["roman_decimation", "十分之一"], ["roman_decimation", "军纪"],
+      ["sparta_corinth_mine", "采石场"], ["sparta_corinth_mine", "黑劳士"], ["sparta_corinth_mine", "奴隶营"],
+      ["sosias_cup", "老兵"], ["sosias_cup", "马卡里奥斯"], ["sosias_cup", "英布鲁斯"], ["sosias_cup", "战友"], ["sosias_cup", "帕特洛克罗斯"], ["sosias_cup", "疗伤"],
+      ["pandora_pithos", "潘多拉之瓶"], ["pandora_pithos", "陶瓮"], ["pandora_pithos", "Pithos"],
+      ["helen_of_troy", "海伦"], ["helen_of_troy", "塞莱娜"], ["helen_of_troy", "伊利昂"],
+      ["delphi_apollo_kylix", "侍僧"], ["delphi_apollo_kylix", "祭司"], ["delphi_apollo_kylix", "德玛斯"], ["delphi_apollo_kylix", "神庙"],
+      // v2.6 Wave 4: 10 P1 reference plates & overflow-split stems
+      ["icarus", "伊卡洛斯"], ["icarus_ship", "坠落"], ["icarus_ship", "战船"], ["delos_lions", "基克拉泽斯"], ["delos_lions", "纳克索斯"],
+      ["harpy_monument", "鹰身妖"], ["harpy_monument", "鹰身女妖"], ["harpy_monument", "哈耳庇"], ["harpy_monument", "羽翼"],
+      ["charon_lekythos", "卡戎"], ["charon_lekythos", "奥波勒斯"], ["charon_lekythos", "渡冥"], ["charon_lekythos", "冥币"], ["charon_lekythos", "生死关头"], ["charon_lekythos", "塔纳托斯"],
+      ["cadmus_dragon", "斯巴托伊"], ["cadmus_dragon", "龙牙"], ["cadmus_dragon", "卡德摩斯"], ["cadmus_dragon", "播种"], ["cadmus_dragon", "地生人"],
+      ["phalaris_brazen", "法拉里斯"], ["phalaris_brazen", "铜牛"], ["phalaris_brazen", "佩里洛斯"],
+      ["archimedes_machines", "阿基米德"], ["archimedes_machines", "叙拉古"], ["archimedes_machines", "聚光"], ["archimedes_machines", "螺线"], ["archimedes_machines", "弧光"],
+      ["argo_building", "阿尔戈"], ["argo_building", "阿耳戈斯"], ["argo_building", "造船"], ["argo_building", "船首"], ["argo_building", "圣橡"],
+      ["hippodamus_miletus", "希波达莫斯"], ["hippodamus_miletus", "米利都"], ["hippodamus_miletus", "网格"], ["hippodamus_miletus", "生态城"], ["hippodamus_miletus", "乌托邦"], ["hippodamus_miletus", "规划"],
+      ["bathysphere", "深海球"], ["bathysphere", "海沟"], ["bathysphere", "阿波格诺西斯"], ["bathysphere", "深潜"], ["bathysphere", "下潜"], ["bathysphere", "深海"],
+      ["chaeronea_lion", "喀罗尼亚"], ["chaeronea_lion", "底比斯圣队"], ["chaeronea_lion", "皮尔"], ["chaeronea_lion", "六百"], ["chaeronea_lion", "勇士"], ["chaeronea_lion", "老兵"], ["chaeronea_lion", "战士"],
+      ["excalibur_stone", "石中剑"], ["excalibur_stone", "亚瑟"], ["excalibur_stone", "拔出"], ["excalibur_stone", "凡人意志"], ["excalibur_stone", "人类意志"]
     ];
     // A few old filenames refer to the wrong monument or figure.
     const idLow = ({delphi_temple_apollo:"delphi_tholos",minotaur_theseus_vase:"minotaur",
@@ -268,7 +351,7 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
   // A multi-person profile may mention several of its subjects in the same paragraph.
   // Explicit ownership wins over the automatic text score; -1 means context only.
   const owners={
-    'cross-argo-advisors@1':{alcibiades_portrait:0,socrates_death_david:1,ares_ludovisi:1,school_of_athens:2,cassandra_troy:-1,agrippa_bust_louvre:3},
+    'cross-argo-advisors@1':{alcibiades_portrait:0,socrates_death_david:1,ares_ludovisi:1,school_of_athens:2,agrippa_bust_louvre:3},
     'cross-argo-advisors@2':{alcibiades_portrait:0,alexandria_map:0,heron_steam:0,sparta_leonidas_statue:0,socrates_death_david:1,ares_ludovisi:1,asclepius_statue:1,agrippa_bust_louvre:2},
     'cross-argo-advisors@master':{alcibiades_portrait:0,socrates_death_david:1,school_of_athens:2,agrippa_bust_louvre:3,asclepius_statue:4},
     'cross-symmachy@2':{marathon_helmet:0,aristides_ostrakon:1,athenian_owl_tetradrachm:1,socrates_death_david:1,thermopylae_david:-1},
@@ -277,8 +360,8 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     'cross-daedalus-icarus@3':{daedalus_icarus:0,pythia_oracle_collier:0,antikythera_mechanism:1,minotaur_watts:1,parthenon_acropolis:1},
     'cross-titanx-medea@5':{medea_sandys:0,ouroboros_chrysopoeia:1},
     'cross-ancient-peoples@5':{medinet_sea:0,atlantis_kircher_map:1,plato_timaeus_ms:1},
-    'cross-pandora@master':{pandora_waterhouse:0,scheherazade_1001_nights:1,bruegel_tower_of_babel:1},
-    'cross-argo-nemesis@master':{nemesis_durer:0,odysseus_argos_dog:0,argonauts_vase:1,trireme_lenormant:1},
+    'cross-pandora@master':{pandora_pithos_vase:0,scheherazade_1001_nights:1,bruegel_tower_of_babel:1},
+    'cross-argo-nemesis@master':{nemesis_durer:0,odysseus_argos_dog:0,argo_building_relief:1,trireme_lenormant:1},
     'cross-bora@master':{boreas_oreithyia_vase:0,tower_of_winds:1},
     'cross-midas@master':{midas_poussin:0,gordian_knot:0}
   };
@@ -288,29 +371,86 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     'c1-lore-8_2':{linear_a_hagia:'AA0046',linear_b_tablet:'AA0046',linear_a_tablet:'AA0046'},
     'c5-lore-7_1':{monolith_2001:'库布里克',goya_sleep_of_reason:'戈雅',delos_chart:'提洛'},
     'c5-bio-048':{leviathan_blake:'利维坦',ares_ludovisi:'阿瑞斯与阿佛洛狄忒'},
-    'c5-bio-049':{black_smoker_vent:'黑烟',argonauts_vase:'金羊',medusa_caravaggio:'海怪',ceto_andromeda:'海怪'}
+    'c5-bio-049':{black_smoker_vent:'黑烟',argonauts_vase:'金羊',medusa_caravaggio:'海怪',ceto_andromeda:'海怪'},
+    'c1-anth-010':{apollo_twins:'提洛同盟'},
+    'c1-bio-047':{dodona_lead:'活体圣船'},
+    'c1-study-01':{granary:'收取贡品的信号',meketre_boat:'吸引努比亚人和罗德岛人',kamares_jar:'将器物送到受礼者面前',athens_silver:'三档贸易方案'},
+    'c1-study-02':{granary:'宫殿西侧的库房',kamares_jar:'双耳细颈瓶碎了一地'},
+    'c2-bio-006':{sosias_cup_bandage:'藏匿疗伤'},
+    'c2-bio-051':{chigi_hoplites:'普拉提亚决战'},
+    'c2-lore-8_1':{armorer:'古典军工的演进梯度',helmet_green:'全副武装的战争柱门'},
+    'c2-card-003':{kamares_jar:'宽腹螺旋纹巨型陶瓮'},
+    'c2-card-007':{chigi_hoplites:'故事集 II 开局核心武备体系'},
+    'c2-study-01':{sparta_taygetus_eurotas:'第一大瀑布'},
+    'c2-study-04':{chernobyl_reactor_4:'堵住泄漏'},
+    'c3-lore-8_6':{omphalos_whole:'皮提亚的内堂'},
+    'c3-study-01':{delphi_apollo_kylix:'来道谢的侍僧',geometric_ship:'离港图景'},
+    'c3-study-05':{athens_propylaea:'满是人的广场',juror_ballots:'旁观者纷纷开口',socrates_death_david:'《申辩篇》'},
+    'c4-bio-024':{chigi_hoplites:'率军强破亚述城墙'},
+    'c4-bio-026':{qanat:'风力供水塔'},
+    'c4-anth-014':{lydia_gold:'资本体系'},
+    'c4-study-04':{lydia_gold:'金母鸡'},
+    'c5-bio-051':{delos_chart:'基克拉泽斯保护国',trireme_olympias:'千帆同行',trireme_lenormant:'古典地中海史诗'},
+    'cross-old-priest@master':{greek_sage_bust:'这位缺齿慈祥',sirens_odysseus_vase:'海妖预警'},
+    'cross-sisyphus@4':{heron_steam:'永劫引擎苦役'},
+    'cross-sisyphus@master':{heron_steam:'第二台轰鸣引擎'},
+    'cross-trismegistus@1':{chigi_hoplites:'克里特山顶巢穴'},
+    'cross-hands-below@3':{pompeii_street:'一城被冰封'},
+    'cross-hands-below@4':{meketre_boat:'在沙里挖船'},
+    'c1-bio-015':{themis_justice:'美誉与荣光'},
+    'c1-bio-037':{zeus_olympia:'达耳达诺斯'},
+    'c2-bio-034':{cassandra_troy:'特洛伊'},
+    'c4-bio-016':{ishtar_gate_babylon:'乌尔王陵'},
+    'c4-anth-013':{bruegel_tower_of_babel:'这座塔早已倒塌'},
+    'c4-anth-020':{ziggurat_of_ur:'金色的宫殿'},
+    'c5-bio-045':{prometheus_rubens:'严令禁止的好奇心'},
+    'cross-titanx-medea@4':{ouroboros_chrysopoeia:'《消失点》'},
+    'cross-gaia@4':{hanging_gardens_babylon:'最贫瘠的沙漠里生长'},
+    'cross-ambrosia-kratos@master':{trinitite_glass:'米特拉裂变'},
+    'cross-moirai-obol@5':{family_grave:'有限生命的最终契约'},
+    'cross-moirai-obol@master':{grave_oil:'古希腊丧葬古礼'}
   };
-  function buildInlinePlatePlan(slots,images,profile){
+  // Secondary manuscripts/context plates should not outrank the entry's primary subject when sharing a slot.
+  const genericSupport=new Set([
+    'odyssey_papyrus','hesiod_theogony_ms','plato_timaeus_ms','corpus_hermeticum_ms',
+    'epidaurus_theater','school_of_athens','argonauts_vase','virgil_muses','homer_bust'
+  ]);
+  const titleStop=new Set([
+    '神话','史诗','古希腊','古典','希腊','哲学','历史','战争','英雄','悲剧','戏剧','文明','帝国','神庙','雕塑','故事','手稿','纸莎草','陶瓶','雕像','浮雕','壁画','艺术'
+  ]);
+  function buildInlinePlatePlan(slots,images,profile,docTitle=''){
     const plan=new Map();
-    for(const im of images||[]){
-      const owner=owners[profile]?.[im.id],pin=pins[profile]?.[im.id];
-      if(owner===-1)continue;
+    const list=(images||[]).map((im,idx)=>({im,idx,owner:owners[profile]?.[im.id],pin:pins[profile]?.[im.id]}))
+      .filter(x=>x.owner!==-1);
+    const titleLow=String(docTitle||'').toLowerCase();
+    // Place pinned plates first, then the lead cover plate (idx===0), then remaining plates so lead subjects anchor naturally without piling up in the prototype paragraph.
+    const order=[...list].sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(a.idx===0?0:1)-(b.idx===0?0:1)||a.idx-b.idx);
+    const multi=list.length>=2;
+    for(const {im,idx,owner,pin} of order){
       const needles=extractPlateNeedles(im);
-      let target,score=0;
+      const titleHit=!!titleLow&&needles.some(n=>n.length>=2&&!titleStop.has(n)&&titleLow.includes(n.toLowerCase()));
+      const isLead=idx===0;
+      const leadBoost=(isLead?16:(idx===1?2:0))+(titleHit?10:0)-(!isLead&&!titleHit&&genericSupport.has(im.id)?4:0);
+      let target,bestPick=-Infinity,bestRank=0;
       for(const slot of slots){
         if(owner!=null&&slot.block!==owner)continue;
         const lower=slot.text.toLowerCase();
         const hits=needles.filter(n=>lower.includes(n.toLowerCase()));
-        const direct=pin&&slot.text.includes(pin);
+        const direct=!!(pin&&slot.text.includes(pin));
         if(owner==null&&!hits.length&&!direct)continue;
-        const n=(direct?100+(/^card/.test(slot.key)?25:0):0)+Math.min(3,hits.length)*5+(slot.priority||1);
-        if(n>score){score=n;target=slot.id}
+        const base=Math.min(3,hits.length)*5+(slot.priority||1);
+        const isProse=slot.key==='body'||slot.key==='card0'||slot.key==='study';
+        // Let the lead cover plate anchor onto the main narrative where it matches instead of crowding into the final prototype paragraph, and gently spread plates away from already-occupied slots.
+        const spread=(!direct&&isLead&&multi&&isProse&&hits.length?4:0)+(!direct&&plan.has(slot.id)?-4:0);
+        const pick=(direct?1000+(/^card/.test(slot.key)?25:0):0)+base+spread;
+        const rank=(direct?1000:0)+leadBoost+base;
+        if(pick>bestPick){bestPick=pick;bestRank=rank;target=slot.id}
       }
       if(!target)continue;
       if(!plan.has(target))plan.set(target,[]);
-      plan.get(target).push({im,score});
+      plan.get(target).push({im,score:bestRank,idx});
     }
-    for(const group of plan.values())group.sort((a,b)=>b.score-a.score);
+    for(const group of plan.values())group.sort((a,b)=>b.score-a.score||a.idx-b.idx);
     return plan;
   }
 

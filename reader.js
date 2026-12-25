@@ -42,7 +42,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
     const profile=db.research.ref(d);
     const topics=db.research.byPage.get(profile)||[];
     const outer=prefix?1:0;
-    const plan=type.plan(slots,d.images,profile);
+    const plan=type.plan(slots,d.images,profile,(d.title||'')+' '+(d.en||''));
     const html=sections.map(s=>{
       const children=[];
       const depth=outer+(nested&&s.key!=='body'?1:0);

@@ -52,7 +52,7 @@ window.archiveRecords = function(lib){
   function oldAnchor(id,db){
     if(Object.hasOwn(window.archiveCardTopics,id))return db.research.byTopic.get(id)?.anchor;
     if(['c1-anth-026','c2-anth-021','c3-anth-033','c1-anth-sp-035'].includes(id))return 'b0-quote-p0';
-    if(['c5-bio-040','c5-lore-8_8','c1-bio-033','c4-bio-002','c5-bio-002','c1-bio-057','c2-bio-058'].includes(id))return 'b0-body-p0';
+    if(['c5-bio-040','c5-lore-8_8','c1-bio-033','c1-bio-048','c1-bio-061','c4-bio-002','c5-bio-002','c1-bio-057','c2-bio-058'].includes(id))return 'b0-body-p0';
     if(Object.hasOwn(legacyBlock,id))return 'b'+legacyBlock[id]+'-body-p'+(id==='c5-bio-056'?1:0);
     return '';
   }

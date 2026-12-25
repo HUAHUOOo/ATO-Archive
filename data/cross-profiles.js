@@ -24,6 +24,17 @@ window.__ATO_DB__.profileIndex = [
     {"id":"cross-nubia-routes","kind":"cross","cycles":[1,2,3],"chapters":{"1":["b0-body"],"2":["b0-body"],"3":["b0-body"]}},
     {"id":"cross-dodona-voice","kind":"cross","cycles":[1,4,5],"chapters":{"1":["b0-body"],"4":["b0-body"],"5":["b0-body"]}},
     {"id":"cross-terms-of-credit","kind":"cross","cycles":[4,5],"chapters":{"4":["b0-body"],"5":["b0-body"]}},
-    {"id":"cross-hands-below","kind":"cross","cycles":[1,2,3,4],"chapters":{"1":["b0-body"],"2":["b0-body"],"3":["b0-body"],"4":["b0-body"]}},
-    {"id":"cross-absent-dead","kind":"cross","cycles":[1,2,5],"chapters":{"1":["b0-body"],"2":["b0-body"],"5":["b0-body"]}}
+    {"id":"cross-hands-below","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body"],"2":["b0-body"],"3":["b0-body"],"4":["b0-body"],"5":["b0-body"]}},
+    {"id":"cross-absent-dead","kind":"cross","cycles":[1,2,3,5],"chapters":{"1":["b0-body"],"2":["b0-body"],"3":["b0-body"],"5":["b0-body"]}},
+    {"id":"cross-ithaca-family","kind":"cross","cycles":[1,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-sirens","kind":"cross","cycles":[1,3,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-prometheus-heracles","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-cryptex-spartoi","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-pharos-ciphers","kind":"cross","cycles":[1,2,3,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-exploration-motifs","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-ambrosia-kratos","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-moirai-obol","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-polyphemos","kind":"cross","cycles":[1,2,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-nymph-taxonomy","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}},
+    {"id":"cross-olympians-pantheon","kind":"cross","cycles":[1,2,3,4,5],"chapters":{"1":["b0-body","b0-proto","b0-adapt"],"2":["b0-body","b0-proto","b0-adapt"],"3":["b0-body","b0-proto","b0-adapt"],"4":["b0-body","b0-proto","b0-adapt"],"5":["b0-body","b0-proto","b0-adapt"]}}
   ];

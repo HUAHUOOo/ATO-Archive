@@ -67,12 +67,15 @@ window.archiveVisibleData = function (db, cycles, full) {
     });
     rules.set('c4-lore-8_5', {
       bodyParas: s => s.replace('的阿尔戈号刚刚逃离故事集 III 德尔斐烈日崩溃的废墟','')
-        .replace('赫利俄斯陨落后残存的',''),
-      adaptation: s => s.replace('德尔斐的太阳虽然熄灭，阿尔戈人却不得不把那轮崩碎烈日的余烬','阿尔戈人把日石与余烬')
+        .replace('赫利俄斯陨落后残存的','')
+        .replace('德尔斐战后残留的伊卡洛斯羽毛骨片','焦灼羽翼骨片'),
+      prototype: s => s.replace('伊卡洛斯羽毛骨片','焦灼羽翼骨片'),
+      adaptation: s => s.replace('在叙事上充当了故事集 III 与故事集 IV 的物质脐带：德尔斐的太阳虽然熄灭，阿尔戈人却不得不把那轮崩碎烈日的余烬','记录了船队初入波斯时的技术转折：阿尔戈人把日石与余烬')
     });
     rules.set('c4-lore-9_6', {
-      bodyParas: s => s.replace('以故事集 III 陨落太阳神的徘徊残影','以太阳神的徘徊残影'),
-      prototype: s => s.replace('德尔斐太阳陨落后将波斯荒漠','将波斯荒漠')
+      bodyParas: s => s.replace('，与故事集 III 烈日后裔 Lv.4/7 存在跨卷幻忆联动','')
+        .replace('以故事集 III 陨落太阳神的徘徊残影','以太阳神的徘徊残影'),
+      prototype: s => s.replace('德尔斐太阳陨落后将波斯荒漠','那场将波斯荒漠')
     });
   }
   if (!open.has(4)) {

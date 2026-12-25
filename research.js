@@ -37,6 +37,7 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     BA1044:'c2-lore-9_6',BA0999:'c2-bio-064',BA1002:'c2-bio-065',BJ0847:'c2-card-004',BJ0859:'c2-card-004',
     BJ0945:'cross-sisyphus',BJ0961:'c2-lore-8_6',BJ0962:'c2-lore-8_6',BJ0970:'cross-sisyphus',BQ0702:'cross-olympians',
     CJ1423:'c3-card-004',CT1329:'c3-card-021',CA1589:'c3-card-016',CJ1494:'c3-lore-8_7',CA1578:'c3-lore-8_3',
+    CB1650:'cross-exploration-motifs',CB1651:'cross-exploration-motifs',
     DA2185:'c4-lore-8_5',DB2117:'c4-card-029',EA2740:'c5-bio-049',EB2674:'c5-lore-7_1',
     EA2737:'c5-bio-048',EA2739:'c5-bio-048',EB2699:'c5-card-039',
     EE2664:'c5-card-036',EE2665:'c5-card-036',EE2666:'c5-card-036',
@@ -106,7 +107,7 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     const d=resolve(old);
     if(!d)continue;
     const key=ref(d);
-    if(!plans.has(key))plans.set(key,plan(window.archivePassages(d).slots,d.images,key));
+    if(!plans.has(key))plans.set(key,plan(window.archivePassages(d).slots,d.images,key,(d.title||'')+' '+(d.en||'')));
     const byAnchor=new Map(paragraphs(d).map(p=>[p.anchor,p.text]));
     const slots=anchors.filter(a=>byAnchor.has(a)).map(a=>({text:byAnchor.get(a),anchor:a}));
     const images=slots.flatMap(s=>(plans.get(key).get(s.anchor)||[]).map(x=>x.im));

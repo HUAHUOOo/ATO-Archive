@@ -11,7 +11,7 @@ const lib=window.makeArchive(raw);
 for(const [,p] of read('index.html').matchAll(/(?:href|src)="([^"#?]+)(?:\?[^"]*)?"/g))assert.ok(fs.existsSync(path.join(base,p)),p);
 const all=lib.build({full:true,cycles:[1]});
 assert.equal(all.catalog.length,1432);
-assert.equal(all.art.length,270);
+assert.equal(all.art.length,290);
 assert.equal(Object.keys(raw.images).length,all.art.length);
 // A volume may own the reason an illustration is relevant, not another
 // copy of its credits, license, URL or image path.
@@ -25,11 +25,11 @@ function checkReferences(value){
   for(const nested of Object.values(value))checkReferences(nested);
 }
 checkReferences(raw.packs);
-assert.equal(all.normal.length,606);
-assert.equal(all.series.size,27);
+assert.equal(all.normal.length,612);
+assert.equal(all.series.size,38);
 assert.equal(all.appendices.length,7);
 assert.equal(raw.manifest.totals.appendices,all.appendices.length);
-assert.equal(all.byId.size,2342);
+assert.equal(all.byId.size,2379);
 assert.deepEqual(all.appendices.map(a=>a.id),[0,3,6,9,13,14,18].map(i=>'appendix-'+i));
 assert.deepEqual(lib.volumes.map(cycle=>all.results({view:'appendix',cycle}).length),[1,1,1,2,2]);
 assert.ok(all.appendices.every(a=>!/(专有名词|专名总表|编号索引|矩阵码索引|（甲）|（乙）)/.test(a.title)));
@@ -68,6 +68,14 @@ assert.equal(safe.resolve('c2-anth-021'),undefined);
 assert.equal(safe.resolve('c2-bio-004'),undefined);
 assert.equal(safe.resolve('c1-bio-043').id,'cross-argo-advisors');
 assert.equal(safe.resolve('c1-bio-043').stage,'1');
+assert.equal(all.resolve('c1-bio-061').id,'cross-prometheus-heracles');
+assert.equal(all.resolve('c1-bio-061').stage,'1');
+assert.equal(safe.resolve('c1-bio-061').id,'cross-prometheus-heracles');
+assert.equal(safe.resolve('c1-bio-061').stage,'1');
+assert.equal(all.resolve('c1-bio-048').id,'cross-polyphemos');
+assert.equal(all.resolve('c1-bio-048').stage,'1');
+assert.equal(safe.resolve('c1-bio-048').id,'cross-polyphemos');
+assert.equal(safe.resolve('c1-bio-048').stage,'1');
 assert.equal(all.resolve('c5-lore-8_8').id,'c5-bio-044');
 assert.equal(all.resolve('c5-card-014').id,'c5-bio-057');
 assert.equal(all.resolve('c5-bio-056').id,'c5-lore-7_1');
@@ -102,7 +110,7 @@ assert.equal(safe.resolve('cross-old-priest','2'),undefined);
 assert.equal(safe.results({q:'EJ2391',view:'catalog'}).length,0);
 assert.equal(safe.resolve('c1-bio-001').raw.titleCn,cycles[1][0].titleCn);
 const additions=all.results({view:'art',kind:'references'});
-assert.equal(additions.length,126);
+assert.equal(additions.length,148);
 assert.equal(new Set(all.art.map(a=>decodeURIComponent(a.raw.sourceUrl))).size,all.art.length);
 const hashes=new Set();
 for(const {raw:i} of all.art){
@@ -273,7 +281,7 @@ for(const d of [...all.normal,...[...all.series.values()].flat()]){
 const surface=(db,d,q='')=>render(db,d,q).split('<article class="article">')[1].split('</article>')[0];
 const titles=Object.keys(window.archiveCardTopics);
 assert.equal(titles.length,137);
-assert.equal(Object.keys(raw.manifest.aliases).length,164);
+assert.equal(Object.keys(raw.manifest.aliases).length,166);
 for(const db of [normal,all]){
   const html=new Map();
   const reader=d=>{
@@ -285,9 +293,9 @@ for(const db of [normal,all]){
     const anchor=records.oldAnchor(id,db);
     assert.ok(anchor&&reader(db.resolve(id)).includes('id="'+anchor+'"'),id+' -> '+anchor);
   }
-  assert.deepEqual(lib.volumes.map(cycle=>db.results({view:'card',cycle}).length),[38,38,40,40,40]);
-  assert.equal(db.research.topics.length,196);
-  assert.equal(new Set(db.research.topics.map(t=>t.topic)).size,196);
+  assert.deepEqual(lib.volumes.map(cycle=>db.results({view:'card',cycle}).length),[39,39,40,41,40]);
+  assert.equal(db.research.topics.length,199);
+  assert.equal(new Set(db.research.topics.map(t=>t.topic)).size,199);
   const sections=new Set();
   for(const t of db.research.topics){
     const dom=reader(t.source);
@@ -299,7 +307,7 @@ for(const db of [normal,all]){
       sections.add(key);
     }
   }
-  assert.equal(sections.size,1109);
+  assert.equal(sections.size,1127);
   for(const k of db.catalog){
     const links=db.research.pagesFor(k);
     assert.ok(links.length,k.id);
@@ -340,9 +348,93 @@ for(const k of all.catalog){
 for(const [evidence,codes] of Object.entries({
   combined:['BB1228'],range:['BB1236','AB0080'],code:['AS0581','AS0420','DC2575'],name:['BA1026'],
   group:['BB1221','EC3205','EC3206','EC3210'],meta:['AA0003'],
-  background:['AA0025','AI0362','AI0363','AI0370','BB1229','BB1230','AB0100','AB0101','BA0982','BA1022']
+  background:['AI0362','AI0363','AI0370','AJ0156','CJ1460','AB0100','AB0101','BA0982','BA1022']
 })){
   for(const q of codes)assert.equal(all.results({view:'card',q})[0].evidence,evidence,q);
+}
+// v2.6 Wave 3: newly created card studies upgrade previously unmentioned cards to direct code hits,
+// 4 new cross-volume dossiers maintain strict single-volume boundaries, and c1-bio-061 redirects cleanly.
+for(const q of ['AJ0204','AJ0219','AJ0231','AJ0233','AJ0239','AJ0241','AJ0247','AA0025','AA0026','AA0027','AA0034','AA0035','AA0036']){
+  const [hit]=all.results({view:'card',q});
+  assert.equal(hit.id,'c1-card-039',q);
+  assert.equal(hit.evidence,'code',q);
+  assert.equal(safe.results({view:'card',q})[0].id,'c1-card-039',q+' safe');
+}
+for(const q of ['DJ2288','DJ2343','DJ2231','DJ2233','DJ2245','DJ2299','DJ2339','DJ2353']){
+  const [hit]=all.results({view:'card',q});
+  assert.equal(hit.id,'c4-card-041',q);
+  assert.equal(hit.evidence,'code',q);
+}
+for(const [id,expectedCycles] of [
+  ['cross-ithaca-family',[1,4,5]],
+  ['cross-sirens',[1,3,5]],
+  ['cross-prometheus-heracles',[1,2,3,4,5]],
+  ['cross-cryptex-spartoi',[1,2,3,4,5]]
+]){
+  assert.ok(all.resolve(id,'master'),id+' master');
+  assert.equal(safe.resolve(id,'master'),undefined,id+' master leaked');
+  assert.equal(safe.resolve(id,'1').cycle,1,id+' stage 1');
+  for(const c of expectedCycles){
+    assert.equal(all.resolve(id,String(c)).cycle,c,id+'@'+c);
+    if(c>1)assert.equal(safe.resolve(id,String(c)),undefined,id+'@'+c+' leaked');
+  }
+}
+assert.deepEqual(records.migrate({saved:['c1-bio-061'],read:['c1-bio-061']}).saved,['cross-prometheus-heracles@1']);
+// v2.6 Wave 4: final cross-volume dossiers, C2 card study, C1/C3 studies, c1-bio-048 alias,
+// upgraded card direct routes, and 10 P1 reference plates with strict spoiler boundaries.
+for(const q of ['BJ0852','BJ0856','BJ0871','BJ0873','BA0983','BA0989','BA0991','BA1007','BA1017','BA1039','BB1229','BB1230']){
+  const [hit]=all.results({view:'card',q});
+  assert.equal(hit.id,'c2-card-039',q);
+  assert.equal(hit.evidence,'code',q);
+}
+for(const [q,expectedCycle] of [['AB0108',1],['AB0111',1],['BB1222',2],['BB1242',2],['CB1649',3],['CB1650',3],['CB1651',3],['DB2115',4],['EB2677',5]]){
+  const [hit]=all.results({view:'card',q});
+  assert.equal(hit.id,'cross-exploration-motifs',q);
+  assert.equal(hit.stage,String(expectedCycle),q);
+  assert.equal(hit.evidence,'code',q);
+  if(expectedCycle===1)assert.equal(safe.results({view:'card',q})[0].id,'cross-exploration-motifs',q+' safe');
+}
+for(const q of ['CB1650','CB1651']){
+  const [hit]=all.results({view:'card',q});
+  assert.ok(all.research.pagesFor(hit.origin).length>1,q+' retain original association');
+}
+{
+  const [hit]=all.results({view:'card',q:'TRAUMA-C3'});
+  assert.equal(hit.id,'cross-moirai-obol');
+  assert.equal(hit.stage,'3');
+  assert.equal(hit.evidence,'code');
+}
+for(const [id,expectedCycles] of [
+  ['cross-pharos-ciphers',[1,2,3,5]],
+  ['cross-exploration-motifs',[1,2,3,4,5]],
+  ['cross-ambrosia-kratos',[1,2,3,4,5]],
+  ['cross-moirai-obol',[1,2,3,4,5]],
+  ['cross-polyphemos',[1,2,4,5]],
+  ['cross-nymph-taxonomy',[1,2,3,4,5]],
+  ['cross-olympians-pantheon',[1,2,3,4,5]]
+]){
+  assert.ok(all.resolve(id,'master'),id+' master');
+  assert.equal(safe.resolve(id,'master'),undefined,id+' master leaked');
+  assert.equal(safe.resolve(id,'1').cycle,1,id+' stage 1');
+  for(const c of expectedCycles){
+    assert.equal(all.resolve(id,String(c)).cycle,c,id+'@'+c);
+    if(c>1)assert.equal(safe.resolve(id,String(c)),undefined,id+'@'+c+' leaked');
+  }
+}
+assert.equal(all.resolve('cross-absent-dead','3').cycle,3);
+assert.equal(safe.resolve('cross-absent-dead','3'),undefined);
+assert.equal(all.resolve('cross-hands-below','5').cycle,5);
+assert.equal(safe.resolve('cross-hands-below','5'),undefined);
+assert.deepEqual(records.migrate({saved:['c1-bio-048'],read:['c1-bio-048']}).saved,['cross-polyphemos@1']);
+assert.ok(all.resolve('c1-study-05').images.some(i=>i.id==='argo_building_relief'));
+assert.ok(all.resolve('c3-study-07').images.some(i=>i.id==='antikythera_mechanism'));
+for(const st of ['1','2'])assert.ok(!all.resolve('cross-cryptex-spartoi',st).images.some(i=>i.id==='cadmus_dragon_spartoi'));
+for(const st of ['3','4','5','master'])assert.ok(all.resolve('cross-cryptex-spartoi',st).images.some(i=>i.id==='cadmus_dragon_spartoi'));
+for(const [code,id] of Object.entries({
+  CU1678:'harpy_monument_xanthos','TRAUMA-C3':'charon_lekythos',CF1269:'cadmus_dragon_spartoi',
+  DA2191:'archimedes_machines',EA2763:'argo_building_relief',EI2604:'hippodamus_miletus_plan',EI2607:'bathysphere_1930'
+})){
+  assert.equal(all.catalog.find(c=>c.code===code).images[0].id,id,code);
 }
 for(const q of ['三大黑色幽默','迷宫快刀','古代蒸汽动力']){
   const [topic]=safe.results({view:'card',q});
@@ -384,4 +476,4 @@ assert.ok(surface(all,all.resolve('c5-lore-7_1')).includes('《2001 太空漫游
 assert.equal(all.art.length,raw.manifest.totals.lorePlatesUsed);
 assert.equal(all.catalog.filter(d=>d.images.length).length,raw.manifest.totals.catalogWithImg);
 assert.equal(additions.length,raw.manifest.totals.referencePlates);
-console.log('Verified: 164 aliases; 196 studies / 1109 unified paragraphs; 0 duplicate proto/adapt sections; 1432 card routes; source captions, anchors and record migration.',evidenceCounts);
+console.log('Verified: 166 aliases; 199 studies / 1127 unified paragraphs; 0 duplicate proto/adapt sections; 1432 card routes; 290 plates (148 references); source captions, anchors and record migration.',evidenceCounts);

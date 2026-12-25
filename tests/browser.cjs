@@ -25,7 +25,7 @@ async function run(){
     await fits('home');
     await go('v=all&q=AA0001&k=item');
     await click('#erase');
-    assert.equal(await loc('.list-heading h1 small').innerText(),'152');
+    assert.equal(await loc('.list-heading h1 small').innerText(),'163');
     await go('v=catalog&q=希罗');
     await click('.card-cell');
     assert.ok(await loc('figcaption mark').count());
@@ -36,7 +36,7 @@ async function run(){
     await go('v=card&q=AB0080');
     await click('.row-link');
     assert.ok(await loc('.article mark').count());
-    await go('v=card&q=AA0025');
+    await go('v=card&q=AI0362');
     await click('.row-link');
     assert.ok(await loc('.source-card.background').evaluate(el=>el.getBoundingClientRect().top>=105&&el.getBoundingClientRect().top<innerHeight));
     await go('v=people&entry=cross-argo-advisors&stage=1');
