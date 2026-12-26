@@ -79,6 +79,10 @@ window.archiveVisibleData = function (db, cycles, full) {
     });
   }
   if (!open.has(4)) {
+    rules.set('cross-pharos-ciphers@3', {
+      branchNotes: s => s.startsWith('故事集 III 航标 5：') ?
+        '故事集 III 航标 5：按持有的故事集结算成功效果，失败时获得 1 末日。' : s
+    });
     rules.set('cross-old-priest@5', {
       bodyParas: s => s.replace('虽已于故事集 IV 末章病逝，老祭司奥德修斯的幽魂与罪孽却','老祭司奥德修斯的往事与罪孽')
     });
@@ -90,6 +94,12 @@ window.archiveVisibleData = function (db, cycles, full) {
   // The new dossiers can be opened out of order, e.g. V without I–IV.
   // Keep this volume's account; trim only editorial callbacks to closed volumes.
   if (!open.has(1)) {
+    // The Cretan sources share the first bookmark with the Delphi arrival.
+    const withoutCrete=s=>s.replace('C1 主线 0041、8005；','');
+    rules.set('cross-helios@3', {
+      meta: withoutCrete, citations: withoutCrete,
+      bodyParas: s=>s.replace(/^在克里特岛，赫利俄斯[^\n]*\n直到德尔斐的/,'在德尔斐的')
+    });
     rules.set('cross-prometheus-heracles@2', {
       adaptation: s => s.replace('这一从仰望英雄到质询英雄的视角转换，恰好与第一卷中拆解神庙正史、直视断链巨枷的精神线索一脉相承。',
         '读者的视角也由仰望英雄转向了质询英雄。')

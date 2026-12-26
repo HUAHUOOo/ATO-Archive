@@ -3,6 +3,7 @@
 window.archiveIllustrations = function(db) {
   'use strict';
   const cards = {
+    "1:AB0105": ["dendra_panoply","看登德拉青铜甲的护颈和叠片，比较一套青铜重甲怎样保护身体。这里展示的是迈锡尼实物，并非传说中青铜民族的遗物。"],
     "1:AA0019": ["bent_pyramid_dahshur","对应配套设施“歪斜金字塔”的折线轮廓。"],
     "1:AA0041": ["athens_propylaea"],
     "1:AA0043": ["linear_a_hagia","米诺斯文明的文字实物。"],
@@ -20,7 +21,10 @@ window.archiveIllustrations = function(db) {
     "1:AP0389": ["heron_steam","对照亚历山大港希罗的汽转球，呼应神力引擎意象。"],
     "1:AP0390": ["eleusis_relief","对照厄琉息斯大浮雕中的大地与谷物神祇传统，呼应副题“盖亚栖所”。"],
     "1:AP0391": ["amalthea_goat"],
-    "1:AP0393": ["poseidon_artemision","对照阿尔忒弥斯岬海神青铜像，呼应副题“午夜潮汐”。"],
+    "1:AP0393": ["poseidon_artemision","阿尔忒弥斯岬出水的青铜神像抬臂欲掷，手中器物已经遗失。宙斯的雷霆与波塞冬的三叉戟是两种不同的复原方案。"],
+    "2:BA1012": ["apollo_urania","看画面中阿波罗与缪斯如何以奏乐相连，再看卡名为何把一门主炮称作“第13缪斯”。"],
+    "2:BB1237": ["armorer","铜像把制作头盔的工匠和他手中的器物同时保留下来，可与铸造厂的用途对读。"],
+    "3:CT1329": ["moirai_fates","帕福斯《阿喀琉斯初浴》镶嵌画里的命运三女神在英雄降生时便已到场。"],
     "1:AU0563 / AR0522–0541 / AS0543–0560": ["knossos_labyrinth_stater","对照克诺索斯银币上的方形迷宫纹样，呼应领首卫域的迷阵建筑原型。"],
     "2:BA0993": ["gastraphetes_kotsanas","对应设施“斯巴达军械库”产出的古希腊机械腹弩。"],
     "2:BA1009": ["triskeles_coin","对照叙拉古钱币上的三曲腿纹（Triskelion）。"],
@@ -82,7 +86,10 @@ window.archiveIllustrations = function(db) {
     "4:DA2178": ["persian_djinn_miniature","对照波斯细密画中的镇尼形象，呼应半灯神观察研究。"],
     "4:DA2179": ["persian_djinn_miniature","对照波斯细密画中的镇尼形象，呼应半灯神解剖研究。"],
     "4:DA2180": ["persian_djinn_miniature","对照波斯细密画中的镇尼形象，呼应半灯神活体研究。"],
-    "4:DA2191": ["archimedes_machines","对照乌菲兹壁画中的叙拉古守城机械传说，呼应科技卡“阿基米德式弩炮”。"],
+    "4:DA2191": ["gastraphetes_kotsanas","腹弩复原品展示了弩臂、箭槽和上弦装置。它靠弓臂蓄力，与扭力弩炮的动力结构不同。"],
+    "4:DJ2374": ["zahhak_shahnameh","达哈卡之名可对读《列王纪》的扎哈克。细密画讲的是求医情节，不能据此复原外袍形制。"],
+    "4:DC2092": ["bruegel_tower_of_babel","勃鲁盖尔把城镇压缩在塔脚。对比屋顶、城墙与塔层的尺度，便能体会地平线上高塔带来的压迫感。"],
+    "4:DC2575": ["bruegel_tower_of_babel","沿外墙的坡道逐层往上看：塔尖还开着缺口，攀登似乎永远没有终点。"],
     "4:DA2200": ["daric_archer","对照阿契美尼德波斯大流克金币，呼应帝国货币化机制。"],
     "4:DA2204": ["cuneiform_tablet"],
     "4:DB2114": ["polyphemus_eleusis"],
@@ -105,7 +112,7 @@ window.archiveIllustrations = function(db) {
     "4:ZJ2573": ["athena_parthenos","对照古典雅典娜埃癸斯神盾造型。"],
     "4:ZJ2997": ["sword_of_damocles","对照西塞罗所记“达摩克利斯之剑”王权悬剑寓言。"],
     "4:ZJ2998": ["atlantis_kircher_map","基歇尔笔下的亚特兰蒂斯。"],
-    "4:ZJ2999": ["poseidon_artemision","对照海神波塞冬青铜像，呼应亚特兰蒂斯海神圣城遗器。"],
+    "4:ZJ2999": ["poseidon_artemision","可把神像张开的双臂想象成投掷三叉戟的动作。投掷物已经遗失，神像也可能表现宙斯。"],
     "4:阵营卡#亚里士多德党": ["school_of_athens","对照拉斐尔《雅典学院》中的亚里士多德及其学派形象。"],
     "5:Argo-01": ["kintsugi_cup"],
     "5:EA2732": ["delos_chart","对照提洛斯与基克拉泽斯历史海图，呼应基克拉泽斯保护国群岛疆域。"],
@@ -136,7 +143,8 @@ window.archiveIllustrations = function(db) {
     "5:EJ2902": ["carmagnolle_diving_suit"],
     "5:EJ2968": ["theatre_masks","对照古典戏剧面具的夸张表情。"],
     "5:EJ2976": ["jabberwock_tenniel","对照刘易斯·卡罗尔《炸脖龙》中斩杀怪兽的“斩脖利剑（Vorpal Blade）”。"],
-    "5:EJ2979": ["urumi_whip_sword","对照南亚古武柔钢多刃鞭剑（Urumi）。"],
+    "5:EJ2946": ["black_smoker_vent","深海热液喷口上方，富含微粒的热液形成一股黑色羽流。此图用来理解武器所借用的自然现象。"],
+    "5:EJ2979": ["urumi_whip_sword","斯里兰卡柔剑的演示可帮助理解柔刃在挥动时的轨迹，不能用来认定武器的产地。"],
     "5:EJ2990": ["pharos_alexandria","对照亚历山大港法罗斯灯塔，呼应深渊光学灯塔意象。"],
     "5:EQ2638": ["carmagnolle_diving_suit","对照早期重型常压潜水服，呼应副题“最终下潜”。"],
     "5:EQ2639": ["oxygen_destroyer_prop","对应副标题“氧气摧毁者”，源自 1954 年《哥斯拉》芹泽博士装置。"],
@@ -144,6 +152,8 @@ window.archiveIllustrations = function(db) {
   };
   // Suppress only the specific weak pairing, not a future replacement image.
   const excluded = {
+    "atlas_farnese": ["1:AJ0199","2:BJ0891","2:BB1231","2:BB1232","3:CB1675","5:EJ2840","5:EJ2974"],
+    "hesiod_theogony_ms": ["3:CB1671"],
     "trireme_lenormant": ["1:AJ0171","1:AJ0175","1:AJ0177","1:AJ0179","1:AJ0181","1:AJ0185","1:AJ0187","1:AJ0189","1:AJ0191","1:AJ0193","1:AJ0195"],
     "pergamon_gigantomachy": ["1:AJ0215","1:AJ0217","1:AJ0219","1:AJ0222","1:AJ0224","1:AJ0228","1:AJ0230","1:AJ0241","1:AJ0257"],
     "minotaur_theseus_vase": ["1:AJ0237","1:AJ0239","1:AJ0243","1:AJ0249","1:AJ0251","1:AJ0260"],

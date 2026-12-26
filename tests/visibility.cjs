@@ -60,6 +60,12 @@ for (let mask=1; mask<32; mask++) {
     assert.equal(hermes.includes('三重伟大者'),has(2));
   }
   if (has(3)) {
+    const sun=archive.resolve('cross-helios',3);
+    assert.equal(sun.blob.includes('0041、8005'),has(1));
+    assert.equal(sun.blob.includes('六臂始族'),has(1));
+    assert.match(sun.blocks[0].bodyParas[0],/朝暮王座/);
+    const pharos=archive.resolve('cross-pharos-ciphers',3);
+    assert.equal(pharos.blocks[0].branchNotes.join('').includes('米达斯宁芙'),has(4));
     const ice = stage(data,'cross-sisyphus',3);
     assert.match(ice,/泰坦 X/);
     assert.equal(ice.includes('美狄亚'),has(5));

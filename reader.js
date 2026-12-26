@@ -91,7 +91,12 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
           const raw=lead?t.slice(lead[0].length):t;
           const imgs=(plan.get(id)||[]).map(p=>p.im).filter(i=>!pictures.has(i.src));
           const figs=imgs.slice(0,1).map(media).join('')+strip(imgs.slice(1),'同主题图像');
-          return `<div id="${id}" data-pos data-place="${place(s.id,t)}" ${sub?'data-toc':''}>${name}${alias}${number}<p>${s.prose?text(raw):s.key==='quote'?quoteText(raw):mark(raw)}</p></div>${figs}`;
+          // A revised passage can have several paragraphs sharing one stable bookmark.
+          const rendered=s.prose?raw.split('\n').map(line=>{
+            const heading=line.match(/^【([^】]{2,120})】/);
+            return heading?`<strong class="lead">${mark(heading[1])}</strong>${text(line.slice(heading[0].length))}`:text(line);
+          }).join('</p><p>'):s.key==='quote'?quoteText(raw):mark(raw);
+          return `<div id="${id}" data-pos data-place="${place(s.id,t)}" ${sub?'data-toc':''}>${name}${alias}${number}<p>${rendered}</p></div>${figs}`;
         }).join('');
       }
       return section(s.title,body,s.style,s.id,depth,children);

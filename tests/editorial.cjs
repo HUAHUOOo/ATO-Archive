@@ -26,11 +26,33 @@ for(const d of docs){
     }
   }
 }
-assert.equal(urls.size,384);
+assert.equal(urls.size,442);
 for(const url of urls){
   assert.doesNotMatch(url,/\/search\/(?:253348|452120)$|topostext\.org\/work\/(?:172|110)$|\/Aeschylus\/prometh\.html|\/aeneid\.6\.html|\/metam\.15\.fifteenth\.html/);
 }
 const details=(id,stage)=>all.resolve(id,stage).blocks[0];
+// V2.8: keep an attested event separate from a character's testimony.
+for(const parts of all.series.values()){
+  const master=parts.find(p=>p.stage==='master');
+  assert.ok(master?.blocks.some(b=>b.evidenceNotes?.length),parts[0].id);
+}
+const family=details('cross-ithaca-family','5');
+assert.match(family.bodyParas.join(''),/供词/);
+assert.match(family.bodyParas.join(''),/没有接/);
+assert.doesNotMatch(JSON.stringify(docs.map(d=>d.blocks)),/轰碎赫利俄斯|虐鹿录影|2\.5 罗马里|BS1090《判决失格》|伊萨卡王国的核心属岛/);
+const helios=details('cross-helios','3');
+assert.match(helios.citations,/0041、8005/);
+assert.match(helios.bodyParas[2],/0199.*一拳.*王座/);
+assert.match(details('c2-lore-7_1').meta.flat().join(''),/BR1090《判决失格》/);
+assert.match(all.catalog.find(k=>k.code==='AI0361–0371').raw.note,/有机会/);
+for(const p of all.art){
+  const i=p.images[0];
+  assert.ok(i.credit?.trim()&&i.sourceUrl&&i.license,p.id);
+  if(i.license.startsWith('CC '))assert.match(i.licenseUrl,/^https:\/\/creativecommons\.org\/licenses\//);
+}
+for(const k of all.catalog){
+  if(k.title.includes('伊阿珀托斯'))assert.ok(!k.images.some(i=>i.id==='atlas_farnese'),k.code);
+}
 const kinds=new Set(['原典明确','史实对照','文学互文','推测关联']);
 for(const d of docs)for(const b of d.blocks){
   for(const [,url,k] of b.sources||[])if(k)assert.ok(kinds.has(k),url);

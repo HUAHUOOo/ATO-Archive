@@ -432,7 +432,7 @@ for(const st of ['1','2'])assert.ok(!all.resolve('cross-cryptex-spartoi',st).ima
 for(const st of ['3','4','5','master'])assert.ok(all.resolve('cross-cryptex-spartoi',st).images.some(i=>i.id==='cadmus_dragon_spartoi'));
 for(const [code,id] of Object.entries({
   CU1678:'harpy_monument_xanthos','TRAUMA-C3':'charon_lekythos',CF1269:'cadmus_dragon_spartoi',
-  DA2191:'archimedes_machines',EA2763:'argo_building_relief',EI2604:'hippodamus_miletus_plan',EI2607:'bathysphere_1930'
+  DA2191:'gastraphetes_kotsanas',EA2763:'argo_building_relief',EI2604:'hippodamus_miletus_plan',EI2607:'bathysphere_1930'
 })){
   assert.equal(all.catalog.find(c=>c.code===code).images[0].id,id,code);
 }
