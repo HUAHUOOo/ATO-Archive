@@ -210,6 +210,61 @@ scenario('a reused paragraph ID: old explicit link, unknown edition and current 
   await p.locator('#b0-body-p3.landed').waitFor();
 });
 
+scenario('v2.5 merged links, withdrawn images and real backup survive a reload',async ctx=>{
+  const key='ato.archive.v2', withdrawn='plate-faust_delacroix';
+  const prior={revision:23,cycles:[1],read:['c1-bio-048',bio],saved:['c1-bio-048',withdrawn]};
+  const p=await open(ctx,'home');
+  await p.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,prior]);
+  await p.reload();
+  await p.goto(url+'#entry=c1-bio-048&at=b0-body-p1&rev=23&place=body-1qatpc7');
+  await p.locator('#b0-body-p0.landed').waitFor();
+  assert.match(p.url(),/entry=cross-polyphemos/);
+  await pressed(p,star,true);
+  await pressed(p,body,true);
+  await pressed(p,'[data-chapter="b0-adapt"]',false);
+  await p.goto(url+'#entry='+withdrawn);
+  await p.locator('.article .study-sources a').waitFor();
+  assert.match(await p.locator('.article').innerText(),/已撤图|已从图录中撤下/);
+  await pressed(p,star,true);
+  await p.reload();
+  await pressed(p,star,true);
+  const get=suffix=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key+suffix);
+  assert.deepEqual(await get('.before-2.7'),prior);
+  const saved=await get('');
+  assert.equal(saved.revision,27);
+  assert.deepEqual(saved.read,[bio]);
+  assert.deepEqual(saved.cycles,[1]);
+  assert.equal(saved.full,false);
+  await p.locator('#rail [data-act=options]').evaluate(e=>e.click());
+  await p.evaluate(()=>{
+    HTMLAnchorElement.prototype.click=function(){
+      window.downloaded=fetch(this.href).then(r=>r.json());
+    };
+  });
+  await p.locator('[data-backup="2.7"]').click();
+  const snapshot=await p.evaluate(()=>window.downloaded);
+  assert.equal(snapshot.schema,'ato-records-2');
+  assert.equal(snapshot.revision,23);
+  assert.deepEqual(snapshot.saved,prior.saved);
+  assert.deepEqual(snapshot.read,prior.read);
+  assert.equal(snapshot.cycles,undefined);
+  assert.equal(snapshot.full,undefined);
+});
+
+scenario('v2.5 full-only paragraph and consolidated card detail reopen in their new places',async ctx=>{
+  const p=await open(ctx,'home');
+  await p.evaluate(()=>localStorage.setItem('ato.archive.v2',JSON.stringify({revision:23,full:true})));
+  await p.reload();
+  await p.goto(url+'#entry=c1-bio-048&at=b0-body-p1&rev=23&place=body-1qatpc7');
+  await p.locator('#b0-body-p1.landed').waitFor();
+  assert.match(p.url(),/stage=master/);
+  assert.match(await p.locator('#b0-body-p1').innerText(),/故事集 II/);
+  await p.goto(url+'#entry=c5-card-026&at=b0-card1-p1&rev=23&place=card1-1op5y1v');
+  await p.locator('#b0-card1-p0.landed').waitFor();
+  await p.goto(url+'#entry=c5-card-026&at=b0-card1-p1&rev=23');
+  await p.locator('#b0-card1-p1.landed').waitFor();
+});
+
 scenario('upgrade, import backup and reload retain old progress without unlocking new volumes',async ctx=>{
   const p=await open(ctx,'home');
   const storage='ato.archive.v2',r='cross-olympians@through';
@@ -232,7 +287,7 @@ scenario('upgrade, import backup and reload retain old progress without unlockin
   assert.deepEqual(after.cycles,[1,2]);
   assert.deepEqual(after.positions['c1-lore-8_3'],{anchor:'b0-body-p3',delta:0});
   assert.deepEqual(after.chapters[bio],['b0-adapt']);
-  assert.equal(after.revision,23);
+  assert.equal(after.revision,27);
   // Inspect the download from inside the temporary tab; don't write to Downloads.
   await p.evaluate(()=>{
     HTMLAnchorElement.prototype.click=function(){

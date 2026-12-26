@@ -119,9 +119,28 @@
     'cross-olympians@master:b0':{body:within(3,0,2), card0:into('body',0,0,0), card1:into('proto',0,0,0), card2:into('adapt',0), card3:into('body',1), card4:into('proto',1,1,1), card5:into('adapt',0)},
   };
 
-  window.archiveLegacyAnchor=function(ref,anchor,version=0){
+  // V2.5 → V2.6: only missing IDs may move without a paragraph fingerprint.
+  // A few live IDs were reused: v2.5 and v2.6 both wrote revision 23.
+  const droppedEnds={
+    'c4-anth-002':5,'c4-anth-005':8,'c4-anth-007':11,'c4-anth-013':12,
+    'c4-anth-030':9,'c4-anth-034':12,'c5-anth-035':4
+  };
+  const moved={
+    'c4-anth-034':{'quote-vqdqbu':'b0-quote-p9','quote-cw5gi2':'b0-quote-p10'},
+    'cross-absent-dead@master':{'body-1d1dq12':'b0-body-p7','body-n3o9k5':'b0-body-p8'},
+    'c5-card-026':{'card1-1op5y1v':'b0-card1-p0'}
+  };
+  window.archiveLegacyAnchor=function(ref,anchor,version=0,place=''){
     if(typeof anchor!=='string')return '';
-    if(typeof ref!=='string'||(version!==21&&version!==0))return anchor;
+    if(typeof ref!=='string')return anchor;
+    if(version<27){
+      const end=Object.hasOwn(droppedEnds,ref)&&droppedEnds[ref];
+      if(end&&anchor==='b0-quote-p'+end)return 'b0-quote-p'+(end-1);
+      if((ref==='c1-bio-048'||ref==='cross-polyphemos@1')&&anchor==='b0-meta-p4')return 'b0-meta-p3';
+      if(ref==='c5-card-026'&&/^b0-card1-p[234]$/.test(anchor))return 'b0-card1-p0';
+      if(place&&Object.hasOwn(moved,ref)&&Object.hasOwn(moved[ref],place))return moved[ref][place];
+    }
+    if(version!==21&&version!==0)return anchor;
     const match=/^(v([1-5])-)?(b\d+)-(body|proto|adapt|card\d+)(?:-p(0|[1-9]\d*))?$/.exec(anchor);
     if(!match)return anchor;
     const [,prefix='',cycle,block,key,index]=match;
@@ -137,4 +156,21 @@
     const target=change.paragraphs[index];
     return target===undefined?anchor:heading+'-p'+target;
   };
+
+  // Keep an old bookmark usable without displaying a replacement as the
+  // original. These notices are resolved on demand, never indexed as plates.
+  function withdrawn(id,caption,filename){
+    const title='已撤图 · '+caption;
+    const note='这张图片已从图录中撤下。旧链接和收藏仍可使用，原图请查看下方的来源页。';
+    const raw={titleCn:title,readingTitle:'图录变更',bodyParas:[note],
+      sources:[['原图档案 · Wikimedia Commons','https://commons.wikimedia.org/wiki/File:'+filename]]};
+    return Object.freeze({id,title,kind:'lore',cycle:0,en:'',images:[],blocks:[raw],
+      raw,lines:[title,note],blob:(title+' '+note).toLowerCase()});
+  }
+  window.archiveRetiredPlates=Object.freeze(Object.fromEntries([
+    withdrawn('plate-mentor_greek_sage','雅典国家考古博物馆的石雕头像',
+      'Ancient_Greece_Marble_Statue_Heads-_R-_Bust_of_the_Epidaurus_Philosopher_Type,_found_in_Sanctuary_of_Asklepios_in_Epidauros,_270-280_AD.jpg'),
+    withdrawn('plate-faust_delacroix','让-保罗·洛朗《浮士德博士》',
+      'Jean_Paul_Laurens_-_Dr._Fausto.jpg')
+  ].map(d=>[d.id,d])));
 })();

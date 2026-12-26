@@ -1,39 +1,138 @@
 // Reused citation parsing and contextual plate placement from the original archive.
 window.ArchiveTypography = function(state, escHtml, highlightText) {
-  function isCitationOrMech(inner) {
-    const s=String(inner||'').trim();
-    if(!s||s.length>62||/[「」『』“”"。！？]/.test(s)||
-       /(?:如果|倘若|若|一旦|只要|否则|当.+时|条件|风味|故事集.+已标|但|从而|因而)/.test(s))return false;
-    // Never collapse narrative just because it mentions an effect, a historical year or a book.
-    if(/(?:公元|世纪|\d\s*年|《\d{4}\s|[12]\d{3}\s*[–—-]\s*[12]\d{3}\s*年)/.test(s))return false;
-    const ref=/^(?:见|详见|参见|另见|转至|跳转|翻至|原书\s*p\.|段落|枢纽|主线|支线|休整|余波|旧忆|航标|内部之旅|尾声|剧情卡|线索卡|装备卡|秘密牌库|卡牌|C[1-5](?:\.5)?\s|Hub|IO|R&R|《[^》]+》\s*\d)/i;
-    if(ref.test(s)&&/\d/.test(s)&&!/(?:是|将|与其|获得|因为|之后|可以|揭示|证明|发现|为了|记其|象征|授出|原型|映照|致敬|暗喻|呼应)/.test(s))return true;
-    if(/^(?:标注|标|标下|划去|圈出|矩阵码?)?\s*[A-Z]{1,2}\d{1,4}(?:=[A-Z0-9]+)?(?:\s*[、\/或与和&–—-]\s*(?:[A-Z]{1,2})?\d{1,4})*$/.test(s))return true;
-    if(/^(?:[ABCDEZ][A-Z]\d{4}|M\d{3})\s+[^，；]{2,36}$/.test(s))return true;
-    if(/^\d{4,5}(?:\s*(?:[–—\-\/、→,，]|至)\s*\d{4,5})*(?:[，、]\s*标\s*[A-Z]{1,2}\d{1,2})?$/.test(s))return !/^(?:1[5-9]|20)\d\d$/.test(s);
-    if(/^\d{1,2}\/\d{2,3}$/.test(s))return true;
+  const CLASSICAL_AUTHORS = /(?:荷马|赫西俄德|保萨尼亚斯|希罗多德|修昔底德|色诺芬|柏拉图|亚里士多德|维吉尔|奥维德|欧里庇得斯|索福克勒斯|埃斯库罗斯|普鲁塔克|狄奥多罗斯|阿波罗尼奥斯|阿波罗多洛斯|琉善|卢奇安|品达|斯特拉波|塔西佗|西塞罗|老普林尼|阿里斯托芬|第欧根尼·拉尔修|欧斯塔修斯|埃利安|法埃德鲁斯|马洛礼|圣经|新约|旧约|出埃及记|士师记|民数记|使徒行传|帕雷|拉马钱德兰|加缪|叶芝|博尔赫斯|达尔文|林奈|拉马克|雪莱|福柯|边沁|马克思|坎贝尔|莱姆|梅尔维尔|皮科|阿尔伯蒂|勃朗宁|贝克尔|赫伯特|丹·布朗|庵野秀明)/;
+  const CLASSICAL_WORKS = /《(?:伊利亚特|奥德赛|神谱|工作与时日|希腊志|希腊史|地理志|历史丛书|历史|书库|变形记|埃涅阿斯纪|阿尔戈英雄纪|长征记|雅典政制|名哲言行录|荷马注疏|忒修斯传|梭伦传|克拉苏传|图斯库路姆辩论|蛙|云|海伦|美狄亚|克里提亚斯篇|蒂迈欧篇|申辩篇|杂记|梦境，或公鸡|论绘画|论人的尊严|快乐的科学|西西弗斯神话|资本论|物种起源|自然系统|动物哲学|弗兰肯斯坦|沙之书|巴别图书馆|达·芬奇密码|二次降临|空心人|索拉里斯星|无名之城|猴爪|白鲸|沙丘|拒斥死亡|规训与惩罚|千面英雄|论自然|俄狄浦斯在科罗诺斯|诗学|形而上学|理想国|会饮篇|斐多篇|自然史|博物志|神曲|失乐园|浮士德|新约·[^》]+|旧约·[^》]+)》/;
+  const CLASSICAL_WORK_END = new RegExp(CLASSICAL_WORKS.source + "\\s*$");
+  const YEAR_4D = /^(?:1[4-9]\d\d|20[0-2]\d)(?:\s*[–—\-]\s*(?:1[4-9]\d\d|20[0-2]\d))?$/;
+  const ATO_STRONG_MARKER = /(?:[ABCDEZ][A-Z]\d{4}|M\d{3}|主线|支线|段落|枢纽|内部之旅|\bIO\b|\bHub\b|R&R|航标|休整|余波|尾声|矩阵|秘密牌库|消失点|棱角真理|螺旋的秘密|破碎图案|C[1-5](?:\.5)?(?:\s|《|\d|$)|Story\s*\d[AB]|原书\s*p\.|故事书\s*p\.)/i;
+  const NARRATIVE_VERB_BLOCK = /(?:是|将|与其|获得|失去|扣除|消耗|因为|之后|可以|揭示|证明|发现|为了|记其|象征|授出|原型|映照|致敬|暗喻|呼应|亦暗|均涉|破冰|失乐园|称|载|言|述|说|写|提|谓|指|曰|惨死|逝于|进入|占优|不低于|衔接|选择|相信|标记|放置|加入|改为|拥有|比较|随后|令|使|记录|潜入|冲入|钉住|传出|获于|承接|开凿|熔穿|赠予|搭配)/;
+
+  function isClassicalOrYearRef(s, prevContext = "") {
+    if (/\b1[0-4]\d\d[ab]\d*/i.test(s)) return true;
+    if (/(?:[0-9IVX]+\.\d+|(?<!\d)\d{1,3}:\d{1,3}|卷[一二三四五六七八九十百]+|第?\s*\d+(?:\s*[–—\-、]\s*\d+)*\s*[行节首章])/.test(s) && !ATO_STRONG_MARKER.test(s)) return true;
+    if ((CLASSICAL_AUTHORS.test(s) || CLASSICAL_WORKS.test(s)) && (!ATO_STRONG_MARKER.test(s) || /(?:称|载|言|记|述|说|写|提|谓|指|曰|\d+\.\d+)/.test(s))) return true;
+    if (/(?:公元|世纪|\d\s*年|《\d{4}\s|[12]\d{3}\s*[–—-]\s*[12]\d{3}\s*年)/.test(s)) return true;
+    if (YEAR_4D.test(s)) return true;
+    if (prevContext && CLASSICAL_WORK_END.test(prevContext) && /^[1-9]\d{2,4}(?:\s*[–—\-、,，]\s*[1-9]\d{2,4})*$/.test(s)) return true;
+    return false;
+  }
+
+  function isPureCitationBundle(s, prevContext = "") {
+    if (!s || s.length > 110 || /[「」『』“”"。！？]/.test(s)) return false;
+    if (/(?:如果|倘若|若|一旦|只要|否则|当.+时|条件|风味|故事集.+已标|但|从而|因而)/.test(s)) return false;
+    if (isClassicalOrYearRef(s, prevContext)) return false;
+    if (NARRATIVE_VERB_BLOCK.test(s)) return false;
+
+    const rawParts = s.split(/[；;，,、→&＋+]|\s+(?:与|和|及|或|以及)\s+|(?<=[\dA-Za-z》αβΩ])(?:与|和|及|或|以及)(?=[\dA-Za-zC《主支段枢内航休余尾秘卡矩标原故p])/i)
+      .map(x => x.trim()).filter(Boolean);
+    if (!rawParts.length) return false;
+
+    let hasStrong = false;
+    let hasNode = false;
+    for (let p of rawParts) {
+      let hadLead = false;
+      const leadRe = /^(?:见|详见|参见|另见|转至|跳转|翻至|联动|附|含|亦见|对应|源自|出处|出自|编号|标下|标注|标|划去|圈出|未标|已标)\s*/;
+      while (leadRe.test(p)) {
+        const lm = p.match(leadRe);
+        if (/^(?:标注|标下|标|划去|圈出|未标|已标|联动)/.test(lm[0])) hadLead = true;
+        p = p.slice(lm[0].length).trim();
+      }
+      if (!p) return false;
+
+      // A1: 4-5 digit paragraph / slash / range (with optional ATO prefix)
+      const mPara = p.match(/^((?:(?:C[1-5](?:\.5)?|Story\s*\d[AB]|《(?:消失点|棱角真理|螺旋的秘密|破碎图案|螺旋|尾声[^》]*)》|主线|支线|段落|尾声|余波|正传|秘密序幕|剧情)\s*)*)(\d{4,5})(?:\s*(?:[–—\-\/]|至)\s*\d{2,5})*$/i);
+      if (mPara) {
+        const prefix = mPara[1].trim();
+        const firstNum = mPara[2];
+        if (!prefix && /^(?:1[4-9]\d\d|20[0-2]\d)$/.test(firstNum)) return false;
+        hasStrong = true;
+        continue;
+      }
+
+      // A2: Card codes / Memory codes / Slash deck codes
+      if (/^(?:(?:C[1-5](?:\.5)?\s*)?(?:装备卡|剧情卡|线索卡|科技卡|探索卡|创伤卡|状态卡|旧忆卡?|神之形态卡|记忆卡|梦境卡|诅咒卡|盟友卡|秘宝卡|卡牌|科技|装备|线索|探索|创伤|状态|旧忆)\s*)*(?:[ABCDEZ][A-Z]\d{4}(?:\s*[–—\-\/]\s*(?:[ABCDEZ][A-Z])?\d{2,4})*|M\d{3}(?:\s*[–—\-\/]\s*M?\d{3})*|\d{1,2}\/\d{2,3}(?:\s*[–—\-]\s*\d{2,3})*)$/i.test(p)) {
+        hasStrong = true;
+        continue;
+      }
+
+      // A3: Nodes (枢纽/内部之旅/IO/Hub/R&R/航标/秘密牌库/C1.5《书名》)
+      if (/^(?:C[1-5](?:\.5)?\s*)?(?:《(?:消失点|棱角真理|螺旋的秘密|破碎图案|螺旋|尾声[^》]*)》\s*)?(?:枢纽|内部之旅|IO|Hub|R&R|休整(?:冒险)?|航标(?:探查)?|尾声|余波|秘密牌库|卡牌|支线|主线)\s*(?:[αβΩ]\s*)?\d{1,3}(?:\s*(?:的\s*)?(?:[–—\-\/·]\s*\d{1,4}|\d{1,2}[-–—]\d{1,2}|[αβΩ]篇?))*(?:\s*《[^》]{1,24}》)?(?:\s*\d{4,5}(?:\s*[–—\-\/]\s*\d{2,5})*)?$/i.test(p)) {
+        hasStrong = true;
+        hasNode = true;
+        continue;
+      }
+      if (/^(?:C[1-5](?:\.5)?\s*)?《(?:消失点|棱角真理|螺旋的秘密|破碎图案|螺旋|尾声[^》]*)》\s*(?:\d{1,2}[-–—]\d{1,2}|\d{1,5}(?:\s*[–—\-\/]\s*\d{2,5})*)$/i.test(p)) {
+        hasStrong = true;
+        hasNode = true;
+        continue;
+      }
+
+      // A4: Page refs
+      if (/^(?:(?:原书|故事书|规则书|剧本)\s*)?p\.\s*\d+(?:\s*[–—\-]\s*\d+)?$/i.test(p)) {
+        hasStrong = true;
+        continue;
+      }
+
+      // A5: Matrix codes (strictly 1-2 digits to avoid museum E440)
+      if (/^(?:(?:C[1-5](?:\.5)?\s*)?矩阵码?\s*)?[A-Z]{1,2}\d{1,2}(?:=[A-Z0-9]+)?(?:\s*[\/&–—\-]\s*(?:[A-Z]{1,2})?\d{1,2}(?:=[A-Z0-9]+)?)?$/.test(p)) {
+        if (hadLead || /矩阵/.test(p) || rawParts.length === 1) hasStrong = true;
+        continue;
+      }
+      if (/^(?:矩阵\s*)?C[1-5](?:\.5)?\s+[A-Z](?:\s*[/／]\s*[A-Z])?$/.test(p)) {
+        hasStrong = true;
+        continue;
+      }
+
+      // A6: Hub subsection (7-8) or node continuation number (e.g. 内部之旅 2、5、8)
+      if (/^\d{1,2}[-–—]\d{1,2}$/.test(p) && rawParts.length > 1) {
+        continue;
+      }
+      if (hasNode && /^\d{1,3}(?:\s*《[^》]{1,24}》)?$/.test(p)) {
+        continue;
+      }
+
+      return false;
+    }
+    return hasStrong;
+  }
+
+  function isCitationOrMech(inner, prevContext = "") {
+    const s = String(inner || '').trim();
+    if (!s || s.length > 110 || /[「」『』“”"。！？]/.test(s) ||
+       /(?:如果|倘若|若|一旦|只要|否则|当.+时|条件|风味|故事集.+已标|但|从而|因而)/.test(s)) return false;
+    // Never collapse narrative just because it mentions an effect, a historical year or a classical work.
+    if (isClassicalOrYearRef(s, prevContext)) return false;
+    if (isPureCitationBundle(s, prevContext)) return true;
+    if (s.length > 62) return false;
+    const ref = /^(?:见|详见|参见|另见|转至|跳转|翻至|(?:原书|故事书)\s*p\.|p\.\s*\d|段落|枢纽|主线|支线|休整|余波|旧忆|航标|内部之旅|尾声|剧情卡|线索卡|装备卡|秘密牌库|卡牌|C[1-5](?:\.5)?(?:\s|《)|Hub\b|IO\b|R&R\b|《(?:消失点|棱角真理|螺旋的秘密|破碎图案|螺旋|尾声[^》]*)》\s*\d)/i;
+    if (ref.test(s) && /\d/.test(s) && !NARRATIVE_VERB_BLOCK.test(s)) return true;
+    if (/^(?:标注|标|标下|划去|圈出|矩阵码?)?\s*[A-Z]{1,2}\d{1,2}(?:=[A-Z0-9]+)?(?:\s*[、\/或与和&–—-]\s*(?:[A-Z]{1,2})?\d{1,2})*$/.test(s)) return true;
+    if (/^(?:[ABCDEZ][A-Z]\d{4}|M\d{3})\s+[^，；]{2,36}$/.test(s)) return true;
+    if (/^\d{4,5}(?:\s*(?:[–—\-\/、→,，]|至)\s*\d{4,5})*(?:[，、]\s*标\s*[A-Z]{1,2}\d{1,2})?$/.test(s)) return !YEAR_4D.test(s.match(/^\d{4,5}/)[0]);
+    if (/^\d{1,2}\/\d{2,3}$/.test(s)) return true;
     return /^(?:获得|失去|消耗|扣除|获|得)?\s*[+＋\-−±]?\s*\d+\s*(?:点|个|名)?(?:船体|船员|正字|旧忆|末日|绝望|希望|仇恨|力量|防御|命运|资源|威胁|阿尔戈号命运)$/.test(s);
   }
 
-  function classifyParenNote(inner) {
+  function classifyParenNote(inner, prevContext = "") {
     const s = String(inner || "").trim();
-    if (!isCitationOrMech(s)) return { fold: false };
+    if (!s || isClassicalOrYearRef(s, prevContext)) return { fold: false };
     // Smart-split card-code + Chinese entity name: e.g. "DJ2269 波斯立柱重头锤" -> keep "波斯立柱重头锤", fold "卡牌 DJ2269"!
     const mCardCn = s.match(/^([ABCDEZ][A-Z]\d{4}(?:\s*[–—\-\/]\s*(?:[ABCDEZ][A-Z])?\d{4})*)\s+([\u4e00-\u9fff《》·\s\-/·]{2,36})$/);
-    if (mCardCn && !isCitationOrMech(mCardCn[2])) {
+    if (mCardCn && !isCitationOrMech(mCardCn[2], prevContext)) {
       return { fold: true, keepPrefix: mCardCn[2].trim(), note: `卡牌 ${mCardCn[1].trim()}` };
     }
-    // Smart-split bilingual + citation: e.g. "Tidal Fleet，主线 0020..." -> keep "Tidal Fleet", fold citation!
+    // Smart-split bilingual + citation: e.g. "Primal Fear，EM2620" -> keep "Primal Fear", fold citation!
     const m = s.match(/^([A-Za-z][A-Za-z0-9\s'’:\-&/.]{1,42}?)\s*[，,；;]\s*(.+)$/);
-    if (m && !isCitationOrMech(m[1]) && isCitationOrMech(m[2])) {
+    if (m && !isCitationOrMech(m[1], prevContext) && isCitationOrMech(m[2], prevContext)) {
       return { fold: true, keepPrefix: m[1].trim(), note: m[2].trim() };
     }
+    if (!isCitationOrMech(s, prevContext)) return { fold: false };
     return { fold: true, keepPrefix: "", note: s };
   }
 
   function stripCitationsForSnippet(raw) {
     if (!state.cleanReading) return raw;
-    return String(raw||'').replace(/（([^（）]{1,62})）/g,(all,s)=>isCitationOrMech(s)?'':all);
+    return String(raw||'').replace(/（([^（）]{1,110})）/g,(all,s)=>isCitationOrMech(s)?'':all);
   }
 
   function makeFootnoteHtml(noteText, terms, notesArr) {
@@ -48,18 +147,118 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     }">${n}</button><span class="fn-inline">${highlightText(noteText, terms)}</span></span>`;
   }
 
+  function renderSafeRefsOnly(seg, terms, tokens) {
+    if (!seg) return;
+    const safeRe = /(?<![A-Za-z0-9])(?:[ABCDEZ][A-Z]\d{4}(?:\s*[–—\-\/]\s*(?:[ABCDEZ][A-Z])?\d{2,4})*|M\d{3}(?:\s*[–—\-\/]\s*M?\d{3})*|\d{1,2}\/\d{3}(?:[–—\-]\d{3})?)(?![A-Za-z0-9])|(?<![A-Za-z])(?:(?:原书|故事书)\s*)?p\.\s*\d+(?:\s*[–—\-]\s*\d+)?|(?<!公元前?\s*)(?<!约\s*)(?<!第\s*)(?<!\d[.,])\b\d{4,5}(?:[–—\-\/→＋+、]\d{4,5})*\b(?!\s*(?:年|年代|世纪|《|名|人|位|张|次|天|日|夜|万|千|百|米|尺|吨|斤|艘|座|枚|份|个|余|多|倍|行|节|卷|章|℃|°|\.\d))/gi;
+    let last = 0;
+    let m;
+    while ((m = safeRe.exec(seg)) !== null) {
+      let chunk = seg.slice(last, m.index);
+      const tok = m[0];
+      const before = seg.slice(0, m.index);
+      // A location after 在/于 is part of the sentence, not a detachable note.
+      if (/(?<![不早晚近])[在于]\s*$/.test(before) && /^(?:\d{4,5}|[A-Z]{2}\d{4}|M\d{3}|(?:原书|故事书)?\s*p\.)/i.test(tok)) continue;
+      // BCE protection without blocking 终战前 0208 / 战前 0198
+      if (/(?<![战终会死事])前\s*$/.test(before) && /^[1-9]\d{3}/.test(tok)) continue;
+      // Classical work + line numbers protection
+      if (CLASSICAL_WORK_END.test(before) && /^[1-9]\d{3}/.test(tok)) continue;
+      // Unified 1400-2029 year protection
+      const firstNumMatch = tok.match(/^(\d{4,5})/);
+      if (firstNumMatch) {
+        const n4 = firstNumMatch[1];
+        if (
+          /^(?:1[4-9]\d\d|20[0-2]\d)$/.test(n4) &&
+          !/→\d{4,5}/.test(tok) &&
+          !/(?:段落|主线|支线|枢纽|见|详见|参见|转至|跳转|翻至|尾声|余波|正传|进入|呼应|衔接)\s*$/.test(before)
+        ) continue;
+      }
+      chunk = chunk.replace(/[ \t]+$/, "");
+      if (chunk) tokens.push({ type: "html", raw: chunk, val: highlightText(chunk, terms) });
+      let label = tok.trim();
+      let isCard = false;
+      if (/^\d{4,5}/.test(label)) label = `段落 ${label}`;
+      else if (/^[ABCDEZ][A-Z]\d{4}/i.test(label)) {
+        label = `卡牌 ${label}`;
+        isCard = true;
+      }
+      tokens.push({ type: "fn", note: label, srcKind: isCard ? "bare-card" : "bare" });
+      last = safeRe.lastIndex;
+      if (seg[last] === " " && /[\u4e00-\u9fff]/.test(seg[last + 1] || "")) {
+        last += 1;
+      }
+    }
+    const tail = seg.slice(last);
+    if (tail) tokens.push({ type: "html", raw: tail, val: highlightText(tail, terms) });
+  }
+
+  function renderInnerParenSafeRefs(openP, inner, closeP, terms, tokens, prevContext) {
+    const unquoted = inner.replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"/g, "");
+    const isClassicalLineRange =
+      prevContext && CLASSICAL_WORK_END.test(prevContext) && /^[1-9]\d{2,4}(?:\s*[–—\-、,，]\s*[1-9]\d{2,4})*$/.test(inner);
+    const hasSafeAtoRef =
+      ATO_STRONG_MARKER.test(unquoted) ||
+      /(?<!\d[.,])\b(?:0\d{3}|20[3-9]\d|[2-9]\d{3}|\d{5})\b/.test(unquoted) ||
+      /(?<![A-Za-z])(?:(?:原书|故事书)\s*)?p\.\s*\d+/i.test(unquoted);
+    if (
+      /^(?:如果|倘若)/.test(unquoted) ||
+      /^风味文[：:]/.test(unquoted) ||
+      /(?:主线|旧忆)\s*(?:\d{4}|M\d{3})[^，。；]*授出/.test(unquoted) ||
+      isClassicalLineRange ||
+      (isClassicalOrYearRef(inner, prevContext) && !hasSafeAtoRef)
+    ) {
+      const full = openP + inner + closeP;
+      tokens.push({ type: "html", raw: full, val: highlightText(full, terms) });
+      return;
+    }
+    tokens.push({ type: "html", raw: openP, val: highlightText(openP, terms) });
+    const innerRe = /((?:(?:C[1-5](?:\.5)?\s*)?(?:内部之旅|\bIO|枢纽|\bHub|休整(?:冒险)?|\bR&R|航标(?:探查)?)\s*\d{1,3}(?:\s*(?:\d{1,2}[-–—]\d{1,2}|Ω))?|\b(?:[ABCDEZ][A-Z]\d{4})))\s*(《[^》]{1,40}》|〈[^〉]{1,40}〉)|《[^》]*》|“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"/g;
+    let last = 0;
+    let im;
+    while ((im = innerRe.exec(inner)) !== null) {
+      let gap = inner.slice(last, im.index);
+      if (im[1] !== undefined) {
+        gap = gap.replace(/(?<=[\u4e00-\u9fff])[ \t]+$/, "");
+        renderSafeRefsOnly(gap, terms, tokens);
+        tokens.push({ type: "html", raw: im[2], val: highlightText(im[2], terms) });
+        const refTok = im[1].trim();
+        const note = /^[ABCDEZ][A-Z]\d{4}$/.test(refTok) ? `卡牌 ${refTok}` : refTok;
+        tokens.push({ type: "fn", note, srcKind: "node-book" });
+      } else {
+        renderSafeRefsOnly(gap, terms, tokens);
+        tokens.push({ type: "html", raw: im[0], val: highlightText(im[0], terms) });
+      }
+      last = innerRe.lastIndex;
+    }
+    renderSafeRefsOnly(inner.slice(last), terms, tokens);
+    tokens.push({ type: "html", raw: closeP, val: highlightText(closeP, terms) });
+  }
+
   function renderBareSegmentTokens(seg, terms, tokens) {
     if (!seg) return;
     const bareRe =
-      /(?:[，；]\s*(?:不论胜负[，,]\s*战后皆获[^。！？]{4,68}|(?:并|则|且|随即|战后(?:皆|可)?)?(?:获|获得|失去|扣除|消耗|得)\s*(?:[+＋\-−±]\s*\d+\s*(?:名|份|个|点|张|格|骰)?\s*(?:末日|船体|正字|旧忆|绝望|命运|希望|仇恨|恐惧|力量|防御|速度|护甲|纪念碑|誓约|威胁|神浆|资源|船员|陌路人|阿尔戈号命运|世界倾向|[\u4e00-\u9fff]{1,6})?|\d+\s*(?:名|份|个|点|张|船员|资源|纪念碑|末日|船体|正字|旧忆|绝望|命运|希望|陌路人)[\u4e00-\u9fff]{0,6}|秘密牌库\s*\d+|(?:盟友)?线索卡|(?:双面)?(?:装备|武器)卡|科技卡|探索卡|神之形态卡|【[^】]+】(?:与稀有资源【[^】]+】)?)(?:[、，]\s*(?:若无【[^】]+】则获\s*\d+\s*份|[+＋\-−±]\s*\d+[^，。；！？、]{1,18}|(?:将《[^》]+》)?矩阵\s*[A-Z]\d+\s*标(?:为)?\s*[A-Z0-9]+|旧忆卡【[^】]+】|及\s*\d+\s*名[^，。；！？]{1,14}))*|(?:并|则)?(?:将《[^》]+》)?(?:矩阵\s*[A-Z]\d+\s*标(?:为)?\s*[A-Z0-9]+|标(?:下|注)(?:矩阵码)?\s*[A-Z]{1,2}\d{1,2}(?:=[A-Z0-9]+)?|写入[^，。；]{0,6}矩阵\s*[A-Z]\d+|划去\s*[A-Z]{1,2}\d{1,2}|圈出\s*[A-Z]{1,2}\d{1,2})|(?:并)?(?:转至|跳转|翻至)\s*\d{4}(?:[–—\-\/]\d{4})*)|携【[^】]{1,18}】特性|(?<=[，；：])\s*于\s*\d{4}(?:[–—\-\/]\d{4})*\s*|(?<![有无凭含若需])(?:标下|划去|圈出)\s*[A-Z]{1,2}\d{1,2}(?:=[A-Z0-9]+)?|\b(?:[ABCDEZ][A-Z]\d{4}(?:\s*[–—\-\/]\s*(?:[ABCDEZ][A-Z])?\d{4})*|M\d{3}(?:\/M?\d{3})*|\d{1,2}\/\d{3}(?:[–—\-]\d{3})?)\b|(?<!公元前?\s*)(?<!前\s*)(?<!约\s*)(?<!第\s*)\b\d{4}(?:[–—\-\/→＋+、]\d{4})*\b(?!\s*(?:年|世纪|《|名|人|位|张|次|天|日|夜|万|千|百|米|尺|吨|斤))|(?:命运|意志|绝望|力量|防御|速度|等级)\s*\d+\+|(?:未标|已标|标注|矩阵码)\s*[A-Z]{1,2}\d{1,2})/g;
+      /(?:[，；]\s*(?:不论胜负[，,]\s*战后皆获[^。！？]{4,68}|(?:并|则|且|随即|战后(?:皆|可)?)?(?:获|获得|失去|扣除|消耗|得)\s*(?:[+＋\-−±]\s*\d+\s*(?:名|份|个|点|张|格|骰)?\s*(?:末日|船体|正字|旧忆|绝望|命运|希望|仇恨|恐惧|力量|防御|速度|护甲|纪念碑|誓约|威胁|神浆|资源|船员|陌路人|阿尔戈号命运|世界倾向|[\u4e00-\u9fff]{1,6})?|\d+\s*(?:名|份|个|点|张|船员|资源|纪念碑|末日|船体|正字|旧忆|绝望|命运|希望|陌路人)[\u4e00-\u9fff]{0,6}|秘密牌库\s*\d+|(?:盟友)?线索卡|(?:双面)?(?:装备|武器)卡|科技卡|探索卡|神之形态卡|【[^】]+】(?:与稀有资源【[^】]+】)?)(?:[、，]\s*(?:若无【[^】]+】则获\s*\d+\s*份|[+＋\-−±]\s*\d+[^，。；！？、]{1,18}|(?:将《[^》]+》)?矩阵\s*[A-Z]\d+\s*标(?:为)?\s*[A-Z0-9]+|旧忆卡【[^】]+】|及\s*\d+\s*名[^，。；！？]{1,14}))*|(?:并|则)?(?:将《[^》]+》)?(?:矩阵\s*[A-Z]\d+\s*标(?:为)?\s*[A-Z0-9]+|标(?:下|注)(?:矩阵码)?\s*[A-Z]{1,2}\d{1,2}(?:=[A-Z0-9]+)?|写入[^，。；]{0,6}矩阵\s*[A-Z]\d+|划去\s*[A-Z]{1,2}\d{1,2}|圈出\s*[A-Z]{1,2}\d{1,2})|(?:并)?(?:转至|跳转|翻至)\s*\d{4,5}(?:[–—\-\/]\d{4,5})*)|携【[^】]{1,18}】特性|(?<=[，；：])\s*于\s*\d{4,5}(?:[–—\-\/]\d{4,5})*(?!\s*(?:年|年代|世纪|万|千|米|名|人|艘|座|枚|份|个|余|多|倍|行|节|卷|章|℃|°|\.\d))\s*|(?<![有无凭含若需])(?:标下|划去|圈出)\s*[A-Z]{1,2}\d{1,2}(?:=[A-Z0-9]+)?|\b(?:[ABCDEZ][A-Z]\d{4}(?:\s*[–—\-\/]\s*(?:[ABCDEZ][A-Z])?\d{4})*|M\d{3}(?:\/M?\d{3})*|\d{1,2}\/\d{3}(?:[–—\-]\d{3})?)\b|(?:原书|故事书)\s*p\.\s*\d+(?:\s*[–—\-]\s*\d+)?|(?<!公元前?\s*)(?<!约\s*)(?<!第\s*)(?<!\d[.,])\b\d{4,5}(?:[–—\-\/→＋+、]\d{4,5})*\b(?!\s*(?:年|年代|世纪|《|名|人|位|张|次|天|日|夜|万|千|百|米|尺|吨|斤|艘|座|枚|份|个|余|多|倍|行|节|卷|章|℃|°|\.\d))|(?:命运|意志|绝望|力量|防御|速度|等级)\s*\d+\+|(?:未标|已标|标注|矩阵码)\s*[A-Z]{1,2}\d{1,2})/g;
     let last = 0;
     let m;
     while ((m = bareRe.exec(seg)) !== null) {
       let chunk = seg.slice(last, m.index);
       const tok = m[0];
+      const before = seg.slice(0, m.index);
       // A location after 在/于 is part of the sentence, not a detachable note.
-      if (/(?<![不早晚近])[在于]\s*$/.test(chunk) && /^(?:\d{4,5}|[A-Z]{2}\d{4})/.test(tok)) continue;
-      if (/^(?:1[5-9]|20)\d\d/.test(tok)&&!/(?:段落|主线|枢纽|见|转至|跳转|尾声|余波)\s*$/.test(chunk))continue;
+      if (/(?<![不早晚近])[在于]\s*$/.test(before) && /^(?:\d{4,5}|[A-Z]{2}\d{4}|M\d{3}|(?:原书|故事书)\s*p\.)/.test(tok)) continue;
+      // BCE year protection without blocking 终战前 0208 / 战前 0198
+      if (/(?<![战终会死事])前\s*$/.test(before) && /^[1-9]\d{3}/.test(tok)) continue;
+      // Classical work + line numbers protection
+      if (CLASSICAL_WORK_END.test(before) && /^[1-9]\d{3}/.test(tok)) continue;
+      // Unified 1400-2029 year protection (covers both bare digits and 于 \d{4})
+      const firstNumMatch = tok.match(/^(?:于\s*)?(\d{4,5})/);
+      if (firstNumMatch) {
+        const n4 = firstNumMatch[1];
+        if (
+          /^(?:1[4-9]\d\d|20[0-2]\d)$/.test(n4) &&
+          !/→\d{4,5}/.test(tok) &&
+          !/(?:段落|主线|支线|枢纽|见|详见|参见|转至|跳转|翻至|尾声|余波|正传|进入|呼应|衔接)\s*$/.test(before)
+        ) continue;
+      }
       if (tok.length>36||/[「“《【]/.test(tok)||/不论胜负|若无/.test(tok))continue;
       if (/^(?:(?:命运|意志|绝望|力量|防御|速度|等级)\s*\d+\+|(?:未标|已标|标注|矩阵码)\s*[A-Z]{1,2}\d{1,2})$/.test(tok)) {
         if (chunk) tokens.push({ type: "html", raw: chunk, val: highlightText(chunk, terms) });
@@ -71,8 +270,8 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
       if (chunk) tokens.push({ type: "html", raw: chunk, val: highlightText(chunk, terms) });
       let label = tok.replace(/^[，；\s]+/, "").trim();
       let isCard = false;
-      if (/^\d{4}/.test(label)) label = `段落 ${label}`;
-      else if (/^于\s*\d{4}/.test(label)) label = `段落 ${label.replace(/^于\s*/, "")}`;
+      if (/^\d{4,5}/.test(label)) label = `段落 ${label}`;
+      else if (/^于\s*\d{4,5}/.test(label)) label = `段落 ${label.replace(/^于\s*/, "")}`;
       else if (/^[ABCDEZ][A-Z]\d{4}/.test(label)) {
         label = `卡牌 ${label}`;
         isCard = true;
@@ -140,22 +339,40 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     }
     const text = String(raw || "");
     const textBundled = text;
-    const re = /《[^》]*》|“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"|（([^（）]{1,220})）|\(([^()]{1,120})\)/g;
+    const re = /((?:(?:C[1-5](?:\.5)?\s*)?(?:内部之旅|\bIO|枢纽|\bHub|休整(?:冒险)?|\bR&R|航标(?:探查)?)\s*\d{1,3}(?:\s*(?:\d{1,2}[-–—]\d{1,2}|Ω))?|\b(?:[ABCDEZ][A-Z]\d{4})))\s*(《[^》]{1,40}》|〈[^〉]{1,40}〉)|《[^》]*》|“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"|（([^（）]{1,220})）|\(([^()]{1,120})\)/g;
     const tokens = [];
     let lastIdx = 0;
     let m;
     while ((m = re.exec(textBundled)) !== null) {
-      renderBareSegmentTokens(textBundled.slice(lastIdx, m.index), terms, tokens);
-      const inner = m[1] !== undefined ? m[1] : m[2];
-      const res = inner===undefined ? {fold:false} : classifyParenNote(inner);
-      if (!res.fold) {
-        tokens.push({ type: "html", raw: m[0], val: highlightText(m[0], terms) });
+      let gap = textBundled.slice(lastIdx, m.index);
+      if (m[1] !== undefined) {
+        gap = gap.replace(/(?<=[\u4e00-\u9fff])[ \t]+$/, "");
+        renderBareSegmentTokens(gap, terms, tokens);
+        tokens.push({ type: "html", raw: m[2], val: highlightText(m[2], terms) });
+        const refTok = m[1].trim();
+        const note = /^[ABCDEZ][A-Z]\d{4}$/.test(refTok) ? `卡牌 ${refTok}` : refTok;
+        tokens.push({ type: "fn", note, srcKind: "node-book" });
       } else {
-        if (res.keepPrefix) {
-          const kp = `（${res.keepPrefix}）`;
-          tokens.push({ type: "html", raw: kp, val: highlightText(kp, terms) });
+        renderBareSegmentTokens(gap, terms, tokens);
+        const isParen = m[3] !== undefined || m[4] !== undefined;
+        if (!isParen) {
+          tokens.push({ type: "html", raw: m[0], val: highlightText(m[0], terms) });
+        } else {
+          const openP = m[3] !== undefined ? "（" : "(";
+          const closeP = m[3] !== undefined ? "）" : ")";
+          const inner = m[3] !== undefined ? m[3] : m[4];
+          const prevContext = textBundled.slice(Math.max(0, m.index - 40), m.index);
+          const res = classifyParenNote(inner, prevContext);
+          if (!res.fold) {
+            renderInnerParenSafeRefs(openP, inner, closeP, terms, tokens, prevContext);
+          } else {
+            if (res.keepPrefix) {
+              const kp = `${openP}${res.keepPrefix}${closeP}`;
+              tokens.push({ type: "html", raw: kp, val: highlightText(kp, terms) });
+            }
+            tokens.push({ type: "fn", note: res.note, srcKind: "paren" });
+          }
         }
-        tokens.push({ type: "fn", note: res.note, srcKind: "paren" });
       }
       lastIdx = re.lastIndex;
     }
@@ -204,6 +421,28 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     return merged
       .map((tk) => (tk.type === "fn" ? makeFootnoteHtml(tk.note, terms, notesArr) : tk.val))
       .join("");
+  }
+
+  // Option A for quote excerpts: preserve leading 〔0001〕典籍段标 and literary text,
+  // folding only parenthetical original-book page references like （原书 p.23–24）.
+  function renderQuoteParagraph(raw, terms, notesArr) {
+    if (!state.cleanReading) {
+      return highlightText(raw, terms);
+    }
+    const text = String(raw || "");
+    const re = /(?:（(原书\s*p\.\s*\d+(?:\s*[–—\-]\s*\d+)?)）|\((原书\s*p\.\s*\d+(?:\s*[–—\-]\s*\d+)?)\))(〕)?/gi;
+    let out = "";
+    let last = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      out += highlightText(text.slice(last, m.index), terms);
+      const noteText = (m[1] || m[2]).trim();
+      if (m[3]) out += highlightText(m[3], terms);
+      out += makeFootnoteHtml(noteText, terms, notesArr);
+      last = re.lastIndex;
+    }
+    out += highlightText(text.slice(last), terms);
+    return out;
   }
 
   function extractPlateNeedles(im) {
@@ -305,7 +544,7 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
       ["barley", "口粮"], ["barley", "大麦"],
       ["lydia", "金母鸡"], ["lydia", "金子"], ["lydia", "货币"], ["lydia", "黄金"],
       ["heron_steam", "引擎"],
-      ["chernobyl", "泄漏"], ["chernobyl", "处理厂"],
+      ["chernobyl", "切尔诺贝利"],
       ["meketre", "挖船"], ["meketre", "船模"], ["meketre", "战船"],
       ["pompeii", "冰封"], ["pompeii", "活化石"],
       ["boxer", "拳套"], ["boxer", "拳手"], ["boxer", "拳击"],
@@ -315,7 +554,7 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
       ["athens_propylaea", "柱门"], ["athens_propylaea", "山门"],
       // v2.6 Wave 2: 12 P0 reference plates
       ["akrotiri_flotilla", "新港"], ["akrotiri_flotilla", "航路"], ["akrotiri_flotilla", "船队"], ["akrotiri_flotilla", "靠岸"],
-      ["greek_sage_bust", "老祭司"], ["greek_sage_bust", "门托尔"], ["greek_sage_bust", "涅斯托尔"], ["greek_sage_bust", "长老"], ["greek_sage_bust", "导师"],
+      ["greek_sage_bust", "索福克勒斯"],
       ["pygmalion", "皮格马利翁"], ["pygmalion", "雕像"],
       ["persian_djinn", "灯神"], ["persian_djinn", "半灯神"], ["persian_djinn", "镇尼"],
       ["ajax_great", "大埃阿斯"], ["ajax_great", "刀疤脸"], ["ajax_great", "埃阿斯"],
@@ -358,7 +597,7 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     'cross-theseus-trio@1':{ariadne_thread:0,ariadne_sleeping:0,minotaur_theseus_vase:0,dionysus_exekias_cup:0,theseus_combat:1,theseus_statue:1},
     'cross-theseus-trio@master':{ariadne_sleeping:2,minotaur_theseus_vase:2,theseus_statue:0},
     'cross-daedalus-icarus@3':{daedalus_icarus:0,pythia_oracle_collier:0,antikythera_mechanism:1,minotaur_watts:1,parthenon_acropolis:1},
-    'cross-titanx-medea@5':{medea_sandys:0,ouroboros_chrysopoeia:1},
+    'cross-titanx-medea@5':{medea_sandys:0,medea_boyvin:0,ouroboros_chrysopoeia:1},
     'cross-ancient-peoples@5':{medinet_sea:0,atlantis_kircher_map:1,plato_timaeus_ms:1},
     'cross-pandora@master':{pandora_pithos_vase:0,scheherazade_1001_nights:1,bruegel_tower_of_babel:1},
     'cross-argo-nemesis@master':{nemesis_durer:0,odysseus_argos_dog:0,argo_building_relief:1,trireme_lenormant:1},
@@ -380,31 +619,30 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
     'c2-bio-051':{chigi_hoplites:'普拉提亚决战'},
     'c2-lore-8_1':{armorer:'古典军工的演进梯度',helmet_green:'全副武装的战争柱门'},
     'c2-card-003':{kamares_jar:'宽腹螺旋纹巨型陶瓮'},
-    'c2-card-007':{chigi_hoplites:'故事集 II 开局核心武备体系'},
     'c2-study-01':{sparta_taygetus_eurotas:'第一大瀑布'},
-    'c2-study-04':{chernobyl_reactor_4:'堵住泄漏'},
     'c3-lore-8_6':{omphalos_whole:'皮提亚的内堂'},
     'c3-study-01':{delphi_apollo_kylix:'来道谢的侍僧',geometric_ship:'离港图景'},
     'c3-study-05':{athens_propylaea:'满是人的广场',juror_ballots:'旁观者纷纷开口',socrates_death_david:'《申辩篇》'},
-    'c4-bio-024':{chigi_hoplites:'率军强破亚述城墙'},
+    'c4-bio-016':{ur_board:'乌尔王陵',ur_rules:'后世泥板'},
+    'c4-bio-021':{babylon_contract:'一纸甜蜜契约'},
     'c4-bio-026':{qanat:'风力供水塔'},
+    'c4-bio-052':{ishtar_gate_babylon:'伊什塔尔城门',persepolis_ruins:'波斯波利斯'},
     'c4-anth-014':{lydia_gold:'资本体系'},
     'c4-study-04':{lydia_gold:'金母鸡'},
     'c5-bio-051':{delos_chart:'基克拉泽斯保护国',trireme_olympias:'千帆同行',trireme_lenormant:'古典地中海史诗'},
-    'cross-old-priest@master':{greek_sage_bust:'这位缺齿慈祥',sirens_odysseus_vase:'海妖预警'},
+    'cross-old-priest@master':{sirens_odysseus_vase:'海妖预警'},
     'cross-sisyphus@4':{heron_steam:'永劫引擎苦役'},
     'cross-sisyphus@master':{heron_steam:'第二台轰鸣引擎'},
-    'cross-trismegistus@1':{chigi_hoplites:'克里特山顶巢穴'},
     'cross-hands-below@3':{pompeii_street:'一城被冰封'},
     'cross-hands-below@4':{meketre_boat:'在沙里挖船'},
     'c1-bio-015':{themis_justice:'美誉与荣光'},
     'c1-bio-037':{zeus_olympia:'达耳达诺斯'},
     'c2-bio-034':{cassandra_troy:'特洛伊'},
-    'c4-bio-016':{ishtar_gate_babylon:'乌尔王陵'},
     'c4-anth-013':{bruegel_tower_of_babel:'这座塔早已倒塌'},
-    'c4-anth-020':{ziggurat_of_ur:'金色的宫殿'},
     'c5-bio-045':{prometheus_rubens:'严令禁止的好奇心'},
     'cross-titanx-medea@4':{ouroboros_chrysopoeia:'《消失点》'},
+    'cross-titanx-medea@5':{medea_boyvin:'欧里庇得斯'},
+    'cross-titanx-medea@master':{medea_boyvin:'欧里庇得斯'},
     'cross-gaia@4':{hanging_gardens_babylon:'最贫瘠的沙漠里生长'},
     'cross-ambrosia-kratos@master':{trinitite_glass:'米特拉裂变'},
     'cross-moirai-obol@5':{family_grave:'有限生命的最终契约'},
@@ -455,5 +693,5 @@ window.ArchiveTypography = function(state, escHtml, highlightText) {
   }
 
 
-  return { prose: renderProseParagraphWithFootnotes, excerpt: stripCitationsForSnippet, plan: buildInlinePlatePlan };
+  return { prose: renderProseParagraphWithFootnotes, quote: renderQuoteParagraph, excerpt: stripCitationsForSnippet, plan: buildInlinePlatePlan };
 };

@@ -6,7 +6,7 @@ window.archivePassages = function(d,prefix=''){
   const asList=v=>Array.isArray(v)?v:(v?[v]:[]);
   d.blocks.forEach((b,n)=>{
     const add=(key,title,ls,style='',prose=false)=>{
-      if(!ls?.length)return;
+      if(!ls?.length&&!(key==='meta'&&(b.sources?.length||b.branchNotes?.length||b.evidenceNotes?.length)))return;
       const id=prefix+'b'+n+'-'+key;
       sections.push({id,title,ls,style,prose,n,key,b});
     };
@@ -14,10 +14,10 @@ window.archivePassages = function(d,prefix=''){
     add('body',nested?b.titleCn:b.readingTitle||'剧情纪事',b.bodyParas,'',true);
     add('quote',b.quoteHeader||'原文摘录',b.quoteParas,'quoted');
     cardSecs.filter(x=>x.role==='visual').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'',true));
-    add('proto','历史与神话原型',asList(b.prototype),'proto');
-    cardSecs.filter(x=>x.role==='proto').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'proto',false));
-    add('adapt','游戏中的改写',asList(b.adaptation),'adapt');
-    cardSecs.filter(x=>x.role==='adapt').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'adapt',false));
+    add('proto','历史与神话原型',asList(b.prototype),'proto',true);
+    cardSecs.filter(x=>x.role==='proto').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'proto',true));
+    add('adapt','游戏中的改写',asList(b.adaptation),'adapt',true);
+    cardSecs.filter(x=>x.role==='adapt').forEach(({s,i})=>add('card'+i,s.heading,s.paras,'adapt',true));
     add('study','细读与辨析',b.studyParas,'',true);
     add('meta','档案与出处',[...(b.meta||[]),...[b.citations,b.sourceLabel,b.chapter].filter(Boolean)],'meta');
   });
@@ -159,6 +159,22 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     return match;
   }
   const singleStudy={as0420:'c1-card-004'};
+  // Additional links require a literal single-card reference in the visible
+  // stage. A name, deck range, bibliography or another volume is insufficient.
+  const citedBy=new Map();
+  for(const parts of series.values())for(const d of parts){
+    if(!d.cycle)continue;
+    for(const line of paragraphs(d)){
+      if(line.meta)continue;
+      for(const {from,width,short} of line.codes){
+        if(width!==1||short)continue;
+        const key=d.cycle+':'+from.toLowerCase();
+        if(!citedBy.has(key))citedBy.set(key,new Map());
+        const refs=citedBy.get(key);
+        if(!refs.has(d.id))refs.set(d.id,{d,anchor:line.anchor});
+      }
+    }
+  }
   for(const k of catalog){
     const orig=k.raw.relatedEntryId;
     const local=id=>id&&(id.startsWith('cross-')||id.startsWith('c'+k.cycle+'-'));
@@ -183,6 +199,17 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
       const i=links.findIndex(l=>l.specific);
       if(i>0)links.unshift(...links.splice(i,1));
     }
+    for(const number of k.numbers){
+      const refs=citedBy.get(k.cycle+':'+number);
+      if(!refs)continue;
+      for(const {d,anchor} of refs.values()){
+        if(links.some(l=>l.id===d.id))continue;
+        links.push({...d,anchor,specific:true,evidence:'code',supplement:true});
+        const key=ref(d);
+        if(!toCards.has(key))toCards.set(key,[]);
+        toCards.get(key).push(k);
+      }
+    }
     toPages.set(k.id,links);
   }
   function pagesFor(k,terms=[]){
@@ -190,7 +217,8 @@ window.archiveResearch = function({normal,series,catalog,resolve,index,matches,t
     if(k.numbers.size<2)return pages;
     const number=terms.find(t=>k.numbers.has(t));
     if(!number)return pages;
-    const results=pages.map(d=>({...d,...locate(resolve(d.id,d.stage),k,number),number}));
+    const results=pages.map(d=>({...d,...locate(resolve(d.id,d.stage),k,number),number}))
+      .filter(r=>!r.supplement||r.evidence==='code');
     if(singleStudy[number])results.sort((a,b)=>Number(b.id===singleStudy[number])-Number(a.id===singleStudy[number]));
     return results;
   }

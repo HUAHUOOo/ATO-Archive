@@ -26,11 +26,40 @@ for(const d of docs){
     }
   }
 }
-assert.equal(urls.size,386);
+assert.equal(urls.size,384);
+for(const url of urls){
+  assert.doesNotMatch(url,/\/search\/(?:253348|452120)$|topostext\.org\/work\/(?:172|110)$|\/Aeschylus\/prometh\.html|\/aeneid\.6\.html|\/metam\.15\.fifteenth\.html/);
+}
+const details=(id,stage)=>all.resolve(id,stage).blocks[0];
+const kinds=new Set(['原典明确','史实对照','文学互文','推测关联']);
+for(const d of docs)for(const b of d.blocks){
+  for(const [,url,k] of b.sources||[])if(k)assert.ok(kinds.has(k),url);
+  for(const [k,note] of b.evidenceNotes||[])assert.ok(kinds.has(k)&&note.trim()&&d.blob.includes(k),d.id);
+  for(const note of b.branchNotes||[])assert.ok(note.trim()&&!note.includes('undefined'),d.id);
+  if(d.id.includes('-study-'))assert.ok(b.evidenceNotes?.length,d.id);
+}
+assert.match(details('c1-anth-028').quoteParas[7],/^0-3：/);
+assert.match(details('c1-anth-028').quoteParas[8],/^〔0043〕1-5：/);
+assert.match(details('c2-anth-012').quoteParas[1],/^如果你们有科技卡牌创伤后成长：/);
+assert.match(details('c2-study-04').branchNotes.join(''),/0040.*C4.*0041.*0042.*未标注.*0042/);
+assert.match(details('c3-bio-003').branchNotes.join(''),/0265.*0267.*R5.*R4.*0268.*0266.*0269.*R6.*0270/);
+assert.match(details('c4-anth-034').branchNotes.join(''),/0017.*0018/);
+assert.match(details('c5-anth-033').branchNotes.join(''),/主矩阵.*0021.*0016/);
+assert.equal(details('cross-polyphemos','1').evidenceNotes[0][0],'原典明确');
+assert.equal(details('c1-study-02').evidenceNotes[0][0],'史实对照');
+assert.ok(details('cross-sisyphus','2').evidenceNotes.some(([k])=>k==='文学互文'));
+assert.equal(details('c2-study-04').evidenceNotes[0][0],'推测关联');
+const nymph=all.catalog.find(k=>k.code==='AP0389');
+assert.equal(all.research.pagesFor(nymph)[0].id,'c1-bio-062');
+assert.ok(all.research.pagesFor(nymph).some(d=>d.id==='cross-nymph-taxonomy'&&d.stage==='1'&&d.specific));
+assert.ok(all.research.cardsFor(all.resolve('cross-nymph-taxonomy','1')).includes(nymph));
+for(const id of ['ithaca-family','sirens','prometheus-heracles','cryptex-spartoi','pharos-ciphers','exploration-motifs','ambrosia-kratos','moirai-obol','polyphemos','nymph-taxonomy','olympians-pantheon']){
+  assert.ok(all.series.get('cross-'+id).some(d=>d.cycle&&all.research.cardsFor(d).length),id);
+}
 assert.equal(docs.filter(d=>d.blocks.some(b=>b.studyParas?.length)).length,83);
 assert.match(all.resolve('c2-lore-7_6').blob,/aj0268 忒修斯的剃刀/);
 assert.match(all.resolve('c1-lore-9_3').blob,/主线 0129\/0211/);
-assert.ok(all.resolve('c2-study-04').images.some(i=>i.id==='chernobyl_reactor_4'));
+assert.ok(!all.resolve('c2-study-04').images.some(i=>i.id==='chernobyl_reactor_4'));
 assert.ok(all.resolve('c2-study-04').blocks[0].sources?.length>=2);
 assert.ok(all.resolve('c3-study-01').images.some(i=>i.id==='delphi_apollo_kylix'));
 assert.ok(all.resolve('c3-study-01').images.some(i=>i.id==='geometric_ship'));

@@ -67,6 +67,13 @@ for(const full of [false,true]){
       for(const code of text.match(/[A-Z]{2}\d{4}/g)||[]){
         // AJ0258 is a comparison in the shield entry. The sword has its own topic.
         const owner=id==='c1-card-011'&&code==='AJ0258'?byId('c1-card-014'):topic;
+        // V2.1 misnumbered Theseus's Razor. Require the corrected cross-volume reference.
+        if(id==='c2-card-019'&&code==='AJ0263'){
+          assert.equal(db.catalog.find(d=>d.code==='AJ0268')?.title,'忒修斯的剃刀');
+          assert.ok(owner.slots.some(s=>s.text.includes('AJ0268 忒修斯的剃刀')));
+          assert.ok(!owner.slots.some(s=>s.text.includes(code)));
+          continue;
+        }
         assert.ok(owner.slots.some(s=>s.text.includes(code)),id+' '+code);
       }
     }

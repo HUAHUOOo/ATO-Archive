@@ -31,7 +31,8 @@ window.makeArchive = function (db) {
   const termList = q => [...new Set(clean(q).toLowerCase().split(/\s+/).filter(Boolean))].slice(0,12);
   const stages = p => volumes.filter(c=>p.stages[c]);
   function blockLines(b) {
-    return [...(b.bodyParas||[]),...(b.quoteParas||[]),...(b.studyParas||[]),...(b.sources||[]).map(s=>s[0]),...(b.sections||[]).flatMap(s=>[...s.paras,s.heading]),
+    return [...(b.bodyParas||[]),...(b.quoteParas||[]),...(b.studyParas||[]),...(b.sources||[]).map(([title,,type])=>[type,title].filter(Boolean).join(' ')),...(b.sections||[]).flatMap(s=>[...s.paras,s.heading]),
+      ...(b.branchNotes||[]),...(b.evidenceNotes||[]).map(a=>a.join(' ')),
       ...asList(b.prototype),...asList(b.adaptation),b.citations,b.sourceLabel,b.quoteHeader,b.chapter,...(b.meta||[]).map(m=>m.join(' '))].filter(Boolean);
   }
   function index(d,lines) {
@@ -49,6 +50,8 @@ window.makeArchive = function (db) {
     const bs=d.parts?.flatMap(p=>p.blocks)||d.blocks||[];
     if(bs.some(b=>[...b.bodyParas||[],...b.studyParas||[],...b.quoteParas||[],...asList(b.prototype),...asList(b.adaptation)].some(has)))return '正文';
     if(bs.some(b=>b.sections?.some(s=>s.paras.some(has)||has(s.heading))))return '卡牌小节';
+    if(bs.some(b=>b.branchNotes?.some(has)))return '分支条件';
+    if(bs.some(b=>b.evidenceNotes?.flat().some(has)||b.sources?.some(r=>has(r[2]))))return '考据依据';
     if(d.images.some(i=>[i.caption,i.museum,i.context].some(has)))return '图注与馆藏';
     if(bs.some(b=>[b.citations,b.sourceLabel,b.chapter,...(b.sources||[]).map(s=>s[0]),...(b.meta||[]).flat()].some(has)))return '档案与出处';
     if(d.topicAliases?.some(a=>has(a.title)))return '专题别名';
@@ -61,6 +64,7 @@ window.makeArchive = function (db) {
     const keys=new Set((v.meta||[]).map(([key])=>key));
     if(v.meta)b.meta=[...v.meta,...(e.meta||[]).filter(([key])=>!keys.has(key))];
     b.sections=e.sections;
+    if(v.branchNotes&&e.branchNotes)b.branchNotes=[...new Set([...e.branchNotes,...v.branchNotes])];
     if(e.id==='c5-lore-7_1'){
       b.bodyParas=[...new Set([...e.bodyParas,...v.bodyParas])];
       b.prototype=e.prototype;
@@ -152,6 +156,7 @@ window.makeArchive = function (db) {
 
     const aliases = db.manifest?.aliases || {};
     function resolve(id,stage='') {
+      if(window.archiveRetiredPlates&&Object.hasOwn(window.archiveRetiredPlates,id))return window.archiveRetiredPlates[id];
       const alias=Object.hasOwn(aliases,id)?aliases[id]:null;
       if(alias){id=alias.id;if(alias.stage)stage=String(alias.stage);}
       if(!series.has(id)||!stage)return byId.get(id);

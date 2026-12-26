@@ -62,7 +62,7 @@ window.archiveVisibleData = function (db, cycles, full) {
       bodyParas: s => s.replace('即便太阳神赫利俄斯已于德尔斐炽焰宫陨落、烈日领域崩毁坠海，残存的狂热信徒仍将','太阳神赫利俄斯的狂热信徒将')
     });
     rules.set('c4-card-037', {
-      sections: s => s.replace('，直连故事集 III 赫利俄斯王座崩碎坠落波斯的因果！','')
+      sections: s => s.replace('，直连故事集 III 赫利俄斯王座崩碎坠落波斯的因果。','')
         .replace('破碎王座连结着德尔斐太阳的崩塌，','')
     });
     rules.set('c4-lore-8_5', {
@@ -73,7 +73,7 @@ window.archiveVisibleData = function (db, cycles, full) {
       adaptation: s => s.replace('在叙事上充当了故事集 III 与故事集 IV 的物质脐带：德尔斐的太阳虽然熄灭，阿尔戈人却不得不把那轮崩碎烈日的余烬','记录了船队初入波斯时的技术转折：阿尔戈人把日石与余烬')
     });
     rules.set('c4-lore-9_6', {
-      bodyParas: s => s.replace('，与故事集 III 烈日后裔 Lv.4/7 存在跨卷幻忆联动','')
+      bodyParas: s => s.replace('，与故事集 III 烈日后裔存在跨卷幻忆联动','')
         .replace('以故事集 III 陨落太阳神的徘徊残影','以太阳神的徘徊残影'),
       prototype: s => s.replace('德尔斐太阳陨落后将波斯荒漠','那场将波斯荒漠')
     });
@@ -87,17 +87,110 @@ window.archiveVisibleData = function (db, cycles, full) {
     });
   }
 
+  // The new dossiers can be opened out of order, e.g. V without I–IV.
+  // Keep this volume's account; trim only editorial callbacks to closed volumes.
+  if (!open.has(1)) {
+    rules.set('cross-prometheus-heracles@2', {
+      adaptation: s => s.replace('这一从仰望英雄到质询英雄的视角转换，恰好与第一卷中拆解神庙正史、直视断链巨枷的精神线索一脉相承。',
+        '读者的视角也由仰望英雄转向了质询英雄。')
+    });
+    rules.set('cross-cryptex-spartoi@2', {
+      bodyParas: s => s.replace('故事集 I 埋下的','').replace('前卷所获黑血藏秘筒','黑血藏秘筒')
+    });
+    rules.set('cross-pharos-ciphers@2', {
+      bodyParas: s => s.replace('前卷零碎的亚历山大港残影','亚历山大港的残影'),
+      adaptation: s => s.replace('打破了前卷仍偏重神话异文校勘的叙事尺度','采用了不同的叙事尺度')
+    });
+    rules.set('cross-exploration-motifs@2', {
+      bodyParas: s => s.replace('前卷尚属零星惊悚插曲的两张暗影探索卡迅速演变为','两张暗影探索卡带来了')
+    });
+    rules.set('cross-moirai-obol@2', {
+      adaptation: s => s.replace('脱离了故事集 I 的哲学独白，转而在','在')
+    });
+    rules.set('cross-polyphemos@2', {
+      bodyParas: s => s.replace('故事集 I 中老祭司“独眼巨人偏爱拉科尼亚风光”的轻描淡写，在故事集 II 揭开了',
+        '故事集 II 揭开了独眼巨人在拉科尼亚的')
+    });
+    rules.set('cross-pharos-ciphers@5', {
+      bodyParas: s => s.replace('自故事集 I 沿用至今的','').replace('沿用前卷航标破译法','用航标破译法')
+        .replace(/如果说前几卷的《航标探查》[^，]+，那么踏入/,'踏入')
+    });
+  }
+  if (!open.has(3)) {
+    rules.set('cross-exploration-motifs@4', {
+      bodyParas: s => s.replace('虽未沿用前卷的《间谍网络》名目，却把','把')
+    });
+  }
+  if (![1,2,3,4].every(c=>open.has(c))) {
+    rules.set('cross-exploration-motifs@5', {
+      bodyParas: s => s.replace('走过克里特迷宫、拉科尼亚废墟、寒冰德尔斐与波斯沙海，','')
+        .replace('将前卷的《间谍网络》演化为', part => open.has(3) ? part : '将谍报战写成了'),
+      adaptation: s => open.has(1) ? s : s.replace('从故事集 I 危机四伏的荒野探索，到故事集 V 深海牌堆里的','借故事集 V 深海牌堆里的')
+    });
+  }
+  if (!open.has(4)) {
+    rules.set('cross-olympians-pantheon@5', {
+      meta: s => s.replace('，承接故事集 IV 波斯往事','')
+    });
+  }
+  // In the following lists each explicit volume clause stands on its own.
+  const volume = {I:1, II:2, III:3, IV:4};
+  const previous = (list, separator) => list.split(separator)
+    .filter(part => open.has(volume[part.match(/^故事集 ([IV]+) /)?.[1]])).join(separator);
+  const from = (list, ending, otherwise='') => {
+    const kept = previous(list,'、');
+    return kept ? '从'+kept+ending : otherwise;
+  };
+  if (!open.has(1) || !open.has(4)) {
+    rules.set('cross-moirai-obol@5', {
+      adaptation: s => s.replace(/从(故事集 I [^，。]+)，直到终章/, (_,list) => from(list,'，直到','在')+'终章')
+    });
+  }
+  if (!open.has(1) || !open.has(2) || !open.has(4)) {
+    rules.set('cross-polyphemos@5', {
+      meta: s => s.replace(/终结自(故事集 I [^，。]+?) 延续至今的千年诅咒/, (_,list) => {
+        const kept = previous(list,'、');
+        return kept ? '终结自'+kept+' 延续至今的千年诅咒' : '终结千年诅咒';
+      }),
+      bodyParas: s => s.replace('，承接故事集 II 拉科尼亚新局', part => open.has(2) ? part : '')
+        .replace('老祭司奥德修斯', part => open.has(4) ? part : '老祭司')
+        .replace('当年在波斯荒原万里追猎老祭司的', part => open.has(4) ? part : ''),
+      citations: s => open.has(2) ? s : s.replace('，承接故事集 II',''),
+      adaptation: s => s.replace(/从(故事集 I [^。]+?)，直至故事集 V/, (_,list) =>
+        from(list.replace('，经','、'),'，直至')+'故事集 V')
+    });
+  }
+  if (![1,2,3,4].every(c=>open.has(c))) {
+    rules.set('cross-ambrosia-kratos@5', {
+      bodyParas: s => s.replace('贯穿前四卷的神浆','神浆')
+        .replace(/从(故事集 I [^，。]+)，到故事集 V/, (_,list) => from(list,'，到','随着')+'故事集 V')
+    });
+    rules.set('cross-nymph-taxonomy@5', {
+      bodyParas: s => s.replace('走完前四卷的自然精魂、机械工程、抽象哲思与炼金矿物四个层级，','')
+        .replace('然而一如前卷所示，','然而')
+        .replace(/(故事集 I 扎根于[^。]+?)，最终在故事集 V/, (_,list) => {
+          const kept=previous(list,'，');
+          return (kept ? kept+'，最终在' : '在')+'故事集 V';
+        })
+    });
+  }
+
   function mapText(value, edit) {
-    return Array.isArray(value) ? value.map(v => mapText(v, edit)) : edit(value);
+    return Array.isArray(value) ? value.map(v => mapText(v, edit)) : typeof value==='string' ? edit(value) : value;
   }
   function project(source, id = source.id) {
     const edits = rules.get(id);
     if (!edits) return source;
     const out = {...source};
     for (const [field,edit] of Object.entries(edits)) {
+      if (source[field]==null) continue;
       out[field] = field === 'sections'
         ? source.sections.map(s => ({...s, paras: s.paras.map(edit)}))
         : mapText(source[field], edit);
+    }
+    // Folded notes are part of the searchable text and can repeat a passage.
+    for (const key of ['branchNotes','evidenceNotes']) if (source[key]?.length) {
+      out[key] = mapText(source[key], text => Object.values(edits).reduce((s,edit)=>edit(s),text));
     }
     return out;
   }

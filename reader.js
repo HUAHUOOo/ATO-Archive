@@ -7,6 +7,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
   const notes=[], contents=[],pictures=new Set();
   let recordKey,evidence,originNumber;
   const text=t=>type.prose(t,terms,notes);
+  const quoteText=t=>type.quote(t,terms,notes);
   // A heading-based locator survives paragraph insertions. Keep the numbered
   // DOM ID too, as a fallback for repeated headings and editorial rewrites.
   function place(section,line){
@@ -50,9 +51,22 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
       if(s.key==='meta'){
         const info=(s.b.meta||[]).map(([k,v],j)=>`<dt id="${s.id}-p${j}" data-pos>${mark(k)}</dt><dd>${mark(v)}</dd>`).join('');
         body=(info?`<dl>${info}</dl>`:'')+s.ls.filter(x=>typeof x==='string').map(t=>`<p>${mark(t)}</p>`).join('');
+        const branch=s.b.branchNotes||[],basis=s.b.evidenceNotes||[];
+        if(branch.length){
+          const rows=branch.map(t=>`<li>${mark(t)}</li>`).join('');
+          const scope=branch.some(t=>t.startsWith('旧版索引｜'))?'<small>「旧版索引」摘自档案馆 2.6 的段号与抉择记录，供定位用，具体结算以故事书为准。</small>':'';
+          body+=`<details class="branch-notes" ${rows.includes('<mark>')?'open':''}><summary>分支条件与索引 · ${branch.length}</summary>${scope}<ul>${rows}</ul></details>`;
+        }
         const sources=(s.b.sources||[]).filter(([,url])=>/^https:\/\//i.test(url));
+        const badge=kind=>kind?`<span class="evidence-tag" data-basis="${esc(kind)}">${mark(kind)}</span>`:'';
+        if(basis.length||sources.some(row=>row[2])){
+          body+='<div class="basis"><details><summary>考据依据 · 如何读这些标签</summary>'+
+            '<p>原典明确：所指情节或说法见于原作。史实对照：对照文物、遗址、研究或史料。文学互文：比较两个作品的意象或结构。推测关联：尚无直接依据的解读。</p>'+
+            '<p>标签只说明这条材料能支持什么，不代表游戏作者已确认原型。未标注的链接仅供延伸阅读。</p></details>'+
+            basis.map(([kind,line])=>`<p>${badge(kind)}${mark(line)}</p>`).join('')+'</div>';
+        }
         if(sources.length)body+='<div class="study-sources"><strong>原典与外部资料</strong><ul>'+
-          sources.map(([title,url])=>`<li><a href="${esc(url)}" target="_blank" rel="noreferrer">${mark(title)} ↗</a></li>`).join('')+'</ul></div>';
+          sources.map(([title,url,kind])=>`<li>${badge(kind)}<a href="${esc(url)}" target="_blank" rel="noreferrer">${mark(title)} ↗</a></li>`).join('')+'</ul></div>';
       }else{
         if(s.key==='body'&&d.kind==='cross'){
           const aliases=[s.b.titleCn!==s.title&&s.b.titleCn,s.b.titleEn].filter(t=>t&&t!==d.title&&t!==d.en);
@@ -77,7 +91,7 @@ window.archiveReader = function({lib,db,prefs,esc,highlight,ico,openLink,imageBu
           const raw=lead?t.slice(lead[0].length):t;
           const imgs=(plan.get(id)||[]).map(p=>p.im).filter(i=>!pictures.has(i.src));
           const figs=imgs.slice(0,1).map(media).join('')+strip(imgs.slice(1),'同主题图像');
-          return `<div id="${id}" data-pos data-place="${place(s.id,t)}" ${sub?'data-toc':''}>${name}${alias}${number}<p>${s.prose?text(raw):mark(raw)}</p></div>${figs}`;
+          return `<div id="${id}" data-pos data-place="${place(s.id,t)}" ${sub?'data-toc':''}>${name}${alias}${number}<p>${s.prose?text(raw):s.key==='quote'?quoteText(raw):mark(raw)}</p></div>${figs}`;
         }).join('');
       }
       return section(s.title,body,s.style,s.id,depth,children);

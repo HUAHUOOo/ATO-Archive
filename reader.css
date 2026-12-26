@@ -4,6 +4,14 @@
 .study-sources li{margin-block:.4em}
 .study-sources a{color:inherit;text-decoration:underline;text-underline-offset:.2em}
 .study-sources a:hover{color:var(--accent)}
+.branch-notes,.basis{margin-top:1em;border-top:1px solid var(--line);padding-top:.8em;overflow-wrap:anywhere}
+.branch-notes summary,.basis summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.branch-notes ul{margin:.5em 0;padding-inline-start:1.3em}
+.branch-notes li+li{margin-top:.42em}
+.meta .basis p{margin:.6em 0;text-indent:0}
+.evidence-tag{display:inline-block;vertical-align:baseline;white-space:nowrap;margin-right:.65em;padding:1px .52em;color:var(--accent);background:var(--soft);font:600 12px/1.7 var(--ui);border-radius:4px}
+.evidence-tag[data-basis="文学互文"]{color:var(--ink);border-bottom:1px solid var(--gold)}
+.evidence-tag[data-basis="推测关联"]{background:transparent;color:var(--red);outline:1px dashed currentColor}
 html:has(body.in-reader){scroll-padding:calc(var(--header) + 72px) 0 30px}
 html:has(body.focused){scroll-padding:72px 0 30px}
 .in-reader #rail{display:none}
